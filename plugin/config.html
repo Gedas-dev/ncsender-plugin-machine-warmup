@@ -649,9 +649,30 @@
     .sw-diagram .mw-trail, .sw-spin { animation: none !important; }
     .sw-diagram .mw-dot { display: none; }
   }
+  /* ---- 0.4.1: update this plugin from its own window ---- */
+  .sw-upd { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; margin-bottom: 14px; border: 1px solid var(--color-border, #3a4652); border-radius: 8px; background: color-mix(in srgb, var(--color-accent, #4a90e2) 12%, transparent); }
+  .sw-upd[hidden], .sw-upd [hidden] { display: none !important; }
+  .sw-upd-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sw-upd-icon { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--color-accent, #4a90e2); color: #fff; font-weight: 800; font-size: 14px; }
+  .sw-upd-text { flex: 1 1 14em; min-width: 0; font-size: .92em; line-height: 1.4; color: var(--color-text-primary, #222); }
+  .sw-upd-text b { font-weight: 700; }
+  .sw-upd-text.bad { color: #ff7b72; } .sw-upd-text.good { color: #3fb950; }
+  .sw-upd-list { margin: 0; padding: 8px 12px 8px 30px; border-radius: 8px; background: var(--color-surface-muted, #1c252e); color: var(--color-text-primary, #222); font-size: .86em; line-height: 1.5; max-height: 30vh; overflow-y: auto; }
+  .sw-upd-list h5 { margin: 6px 0 2px -18px; font-size: .78em; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
+  .sw-upd-list h5:first-child { margin-top: 0; }
+  .sw-upd .sw-btn { padding: 6px 14px; }
 </style>
 
 <div class="sw-dialog">
+  <div class="sw-upd" id="sw-upd" role="status" hidden>
+    <div class="sw-upd-row">
+      <span class="sw-upd-icon" aria-hidden="true">&uarr;</span>
+      <span class="sw-upd-text" id="sw-upd-text"></span>
+      <button type="button" class="sw-btn sw-btn-secondary" id="sw-upd-notes">What's new</button>
+      <button type="button" class="sw-btn sw-btn-primary" id="sw-upd-go">Update now</button>
+    </div>
+    <ul class="sw-upd-list" id="sw-upd-list" hidden></ul>
+  </div>
   <div class="sw-top-row">
     <details class="sw-description">
       <summary>How this plugin works</summary>
@@ -812,7 +833,7 @@
   <p class="sw-error" id="sw-error" style="display:none;"></p>
 
   <div class="sw-button-row">
-    <span class="sw-build-label">build 0.4.0</span>
+    <span class="sw-build-label">build 0.4.1</span>
     <button type="button" class="sw-btn sw-btn-secondary" id="sw-close-btn">Close</button>
     <button type="button" class="sw-btn sw-btn-success" id="sw-start-btn">Start Warmup</button>
   </div>
@@ -1610,6 +1631,73 @@ var MW = (function () {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s)
     }).catch(function (e) { console.error('[MachineWarmup] Failed to save settings', e); });
   }
+
+  // ---- Update this plugin from its own window ----
+  // Asks ncSender (GET /api/plugins/<id>/check-update) whether GitHub has a newer
+  // version when the window opens and every 30 minutes, and installs it with
+  // ncSender's own update (POST /api/plugins/<id>/update), the same as
+  // Settings > Plugins: settings are kept. Never while a job or the warmup runs.
+  (function () {
+    var UPD_EVERY_MS = 30 * 60 * 1000;
+    var u = { info: null, state: 'idle', error: '', notes: false, asking: false };
+    var updBase = API_BASE + '/api/plugins/' + encodeURIComponent(PLUGIN_ID);
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    // ncSender's release-notes format: "### Section" and "- **Topic**: text." lines.
+    function notesHtml(md) {
+      return String(md || '').split(/\r?\n/).map(function (line) {
+        var h = /^#{3,}\s*(.+)$/.exec(line), li = /^\s*[-*]\s+(.+)$/.exec(line);
+        if (h) return '<h5>' + esc(h[1]) + '</h5>';
+        if (li) return '<li>' + esc(li[1]).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</li>';
+        return '';
+      }).join('');
+    }
+    function render() {
+      var box = $('sw-upd'), i = u.info;
+      box.hidden = !(i && i.hasUpdate) && u.state !== 'done';
+      if (box.hidden) return;
+      var text = $('sw-upd-text'), go = $('sw-upd-go');
+      text.className = 'sw-upd-text' + (u.state === 'error' ? ' bad' : u.state === 'done' ? ' good' : '');
+      if (u.state === 'done') text.innerHTML = 'Updated to <b>' + esc(i.latestVersion) + '</b>. Close this window and open it again to use the new version.';
+      else if (u.state === 'busy') text.innerHTML = 'Updating to <b>' + esc(i.latestVersion) + '</b>\u2026';
+      else if (u.state === 'error') text.textContent = u.error;
+      else text.innerHTML = 'Version <b>' + esc(i.latestVersion) + '</b> of Machine Warmup is ready. You have ' + esc(i.currentVersion) + '. Your settings are kept.';
+      go.textContent = u.state === 'done' ? 'Close' : u.state === 'busy' ? 'Updating\u2026' : u.state === 'error' ? 'Try again' : 'Update now';
+      go.disabled = u.state === 'busy';
+      $('sw-upd-notes').hidden = !i.releaseNotes || u.state === 'done';
+      $('sw-upd-notes').textContent = u.notes ? 'Hide' : "What's new";
+      var list = $('sw-upd-list');
+      list.hidden = !u.notes || u.state === 'done';
+      if (u.notes) list.innerHTML = notesHtml(i.releaseNotes);
+    }
+    function check() {
+      if (u.state === 'busy' || u.state === 'done') return;
+      fetch(updBase + '/check-update', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && typeof j.hasUpdate === 'boolean') { u.info = j; render(); } }, function () {});
+    }
+    function fail(msg) { u.state = 'error'; u.error = msg; render(); }
+    $('sw-upd-notes').addEventListener('click', function () { u.notes = !u.notes; render(); });
+    $('sw-upd-go').addEventListener('click', function () {
+      if (u.state === 'done') { closeBtn.click(); return; }
+      if (u.state === 'busy' || u.asking || !u.info || !u.info.hasUpdate) return;
+      if (warmupActive || motionBusy) { fail('The warmup is running. Update the plugin when it has finished.'); return; }
+      u.asking = true;
+      getJson('/api/server-state').then(function (s) { return s; }, function () { return null; }).then(function (s) {
+        u.asking = false;
+        if (!s) { fail("Couldn't ask ncSender whether a job is running, so nothing was updated. Try again."); return; }
+        var j = s.jobLoaded;
+        if (j && (j.status === 'running' || j.status === 'paused')) { fail('A job is running or paused. Update the plugin when the job has finished.'); return; }
+        u.state = 'busy'; u.error = ''; render();
+        fetch(updBase + '/update', { method: 'POST' }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (r.ok && !(j && j.success === false)) { u.state = 'done'; u.notes = false; render(); }
+            else fail('The update did not work: ' + ((j && (j.error && j.error.message || j.error || j.message)) || ('ncSender answered ' + r.status)) + '. Try again, or update under Settings > Plugins.');
+          });
+        }, function () { fail("ncSender couldn't be reached. Try again, or update under Settings > Plugins."); });
+      });
+    });
+    setTimeout(check, 1200);
+    setInterval(check, UPD_EVERY_MS);
+  })();
 
   setControlsDisabled(true);
   updateAllSliders();

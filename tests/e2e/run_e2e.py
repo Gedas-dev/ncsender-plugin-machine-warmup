@@ -172,7 +172,45 @@ with sync_playwright() as pw:
     shot(page, '06-no-firmware')
     b.close(); srv.shutdown()
 
-    # 9. Screen sizes: nothing scrolls sideways, buttons reachable, no errors.
+    # 9. Update banner: hidden when up to date; shown, notes, refused during a job, then installs.
+    NOTES = (Path(__file__).resolve().parents[2] / 'latest_release.md').read_text()
+    m = Machine(K=1)
+    srv, b, page, errs = open_window(pw, m)
+    time.sleep(1.6)
+    check('update: no banner when up to date', not page.is_visible('#sw-upd'))
+    b.close(); srv.shutdown()
+    m = Machine(K=1)
+    m.update_info = {'hasUpdate': True, 'currentVersion': '0.4.0', 'latestVersion': '0.4.1', 'releaseNotes': NOTES}
+    srv, b, page, errs = open_window(pw, m)
+    ok = wait(lambda: page.is_visible('#sw-upd'), 5)
+    check('update: banner shows the new version', ok and '0.4.1' in page.inner_text('#sw-upd-text') and '0.4.0' in page.inner_text('#sw-upd-text'), page.inner_text('#sw-upd-text') if ok else '')
+    shot(page, '08-update-banner')
+    page.click('#sw-upd-notes')
+    check("update: What's new lists the notes", page.is_visible('#sw-upd-list') and page.locator('#sw-upd-list li').count() >= 1 and page.locator('#sw-upd-list h5').count() >= 1)
+    shot(page, '09-update-notes')
+    m.job = 'running'
+    page.click('#sw-upd-go')
+    wait(lambda: 'job' in page.inner_text('#sw-upd-text').lower(), 5)
+    check('update: refused while a job runs', m.update_calls == 0 and 'job' in page.inner_text('#sw-upd-text').lower())
+    m.job = None
+    page.click('#sw-upd-go')
+    ok = wait(lambda: 'Updated to' in page.inner_text('#sw-upd-text'), 10)
+    check('update: installs through ncSender and says so', ok and m.update_calls == 1 and page.inner_text('#sw-upd-go') == 'Close')
+    shot(page, '10-update-done')
+    check('update: no page errors', not errs, errs)
+    b.close(); srv.shutdown()
+    m = Machine(K=1)
+    m.update_info = {'hasUpdate': True, 'currentVersion': '0.4.0', 'latestVersion': '0.4.1', 'releaseNotes': ''}
+    m.update_fails = True
+    srv, b, page, errs = open_window(pw, m)
+    wait(lambda: page.is_visible('#sw-upd'), 5)
+    check("update: no What's new button without notes", not page.is_visible('#sw-upd-notes'))
+    page.click('#sw-upd-go')
+    ok = wait(lambda: 'did not work' in page.inner_text('#sw-upd-text'), 10)
+    check('update: a failed update is reported', ok and page.inner_text('#sw-upd-go') == 'Try again')
+    b.close(); srv.shutdown()
+
+    # 10. Screen sizes: nothing scrolls sideways, buttons reachable, no errors.
     for w, h in ((3840, 2160), (1920, 1080), (1280, 800), (1024, 700), (800, 600), (390, 844)):
         m = Machine(K=30)
         srv, b, page, errs = open_window(pw, m, w, h)

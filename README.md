@@ -2,7 +2,7 @@
 
 ### Machine Warmup for ncSender
 
-**Version 0.4.0** · [Download the latest release](https://github.com/Gedas-dev/ncsender-plugin-machine-warmup/releases/latest)
+**Version 0.4.1** · [Download the latest release](https://github.com/Gedas-dev/ncsender-plugin-machine-warmup/releases/latest)
 
 An [ncSender](https://github.com/siganberg/ncSender) plugin that warms up your CNC before a job: the **spindle** ramps up through its speed range, and the **X, Y and Z motors** run an X pattern across the machine with a feed that ramps up too. One button, a set time, and the machine is back at the center when it is done.
 
@@ -13,6 +13,7 @@ An [ncSender](https://github.com/siganberg/ncSender) plugin that warms up your C
 - **Z plunges (optional):** Z goes down by the plunge depth at each corner and back up at the center.
 - **Read from your firmware every time:** travel ($130–$132), homing direction ($23), pull-off ($27), homing seek rate ($25), axis speeds ($110/$111), spindle range ($30/$31) and laser mode ($32).
 - **Live view while it runs:** a spinning spindle that speeds up with the RPM, a map of the machine with the tool moving on the path, the current RPM and feed, and a cold-to-hot progress bar.
+- **Update from the window:** when a new version is out, an **Update now** button appears at the top of the window.
 - **Stop at any time:** the spindle stops at once, the current short move finishes and the machine returns to center.
 
 #### Install
@@ -21,6 +22,14 @@ An [ncSender](https://github.com/siganberg/ncSender) plugin that warms up your C
 2. Open **Machine Warmup** from the plugin toolbar.
 3. Check the **Machine Configuration** box: it shows the travel read from your firmware. If it says Motion Warmup is unavailable, it tells you which setting is missing.
 4. Set the duration, speeds and distances, and press **Start Warmup**. Your choices are kept for next time.
+
+#### Updating
+
+When a newer version is on GitHub, a banner appears at the top of the Machine Warmup window. **What's new** shows the release notes, and **Update now** installs it through ncSender, the same as Settings → Plugins, keeping your settings. It will not update while a job or the warmup is running. Close the window and open it again to use the new version.
+
+![The update banner: Update now, then "Updating to 0.4.1", then "Updated to 0.4.1" with a Close button](docs/update.gif)
+
+ncSender asks GitHub about once every 15 minutes, so a new release can take that long to show.
 
 #### Before you start
 
@@ -56,7 +65,7 @@ All moves are absolute machine moves (`G53 G1`), so your work offsets are never 
 #### Testing
 
 - `node tests/warmup.test.cjs` runs 23 tests on the window's logic and on the files (versions, icon, pictures). The release workflow runs them too.
-- `python3 tests/e2e/run_e2e.py` opens the real window in Chromium against a simulated ncSender and machine (`tests/e2e/sim.py`) and checks a full run, Stop, alarm, a running job, laser mode, reversed homing direction, old saved settings, unreadable firmware and six screen sizes. It needs Python Playwright.
+- `python3 tests/e2e/run_e2e.py` opens the real window in Chromium against a simulated ncSender and machine (`tests/e2e/sim.py`) and checks a full run, Stop, alarm, a running job, laser mode, reversed homing direction, old saved settings, unreadable firmware, the update banner and six screen sizes. It needs Python Playwright.
 - So far this version has been tested **in simulation only**, not yet on a real machine. Reports welcome.
 
 #### License

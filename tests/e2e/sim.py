@@ -55,6 +55,9 @@ class Machine:
         self.relative_moves = 0
         self.firmware_fails = False
         self.put_settings = []
+        self.update_info = {'hasUpdate': False, 'currentVersion': '0.4.1', 'latestVersion': '0.4.1', 'releaseNotes': ''}
+        self.update_calls = 0
+        self.update_fails = False
 
     # -- helpers --
     def lim(self):
@@ -174,6 +177,8 @@ def make_server(machine, port=0):
                     self.send_json({'settings': {k: {'value': v} for k, v in machine.fw.items() if v is not None}})
             elif p == '/api/settings':
                 self.send_json({'homeLocation': 'back-right', 'senderPort': 8090})
+            elif p.startswith('/api/plugins/') and p.endswith('/check-update'):
+                self.send_json(machine.update_info)
             elif p.startswith('/api/plugins/') and p.endswith('/settings'):
                 self.send_json(machine.saved)
             else:
@@ -184,6 +189,13 @@ def make_server(machine, port=0):
             data = json.loads(self.rfile.read(n) or b'{}')
             if self.path == '/api/send-command':
                 self.send_json(machine.command(data.get('command', '')))
+            elif self.path.startswith('/api/plugins/') and self.path.endswith('/update'):
+                machine.update_calls += 1
+                if machine.update_fails:
+                    self.send_json({'error': 'download failed'}, 500)
+                else:
+                    time.sleep(0.6)
+                    self.send_json({'success': True})
             else:
                 self.send_json({'error': 'not found'}, 404)
 
