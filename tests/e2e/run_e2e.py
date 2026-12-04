@@ -143,6 +143,21 @@ with sync_playwright() as pw:
     check('laser: never M3', not any(c.startswith('M3') for c in m.sent()), m.sent())
     b.close(); srv.shutdown()
 
+    # 5b. Laser mode and no usable travel: both locked, Start explains both.
+    m = Machine(K=30, fw={'32': '1', '130': None})
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    err = page.inner_text('#sw-error')
+    check('laser + no travel: Start names both reasons', 'laser' in err.lower() and '$130' in err and not m.sent(), err)
+    b.close(); srv.shutdown()
+    m = Machine(K=30, fw={'32': '1'})
+    srv, b, page, errs = open_window(pw, m)
+    page.uncheck('#sw-enable-motion')
+    page.click('#sw-start-btn')
+    err = page.inner_text('#sw-error')
+    check('laser, motion unticked: asks to tick Motion only', err == 'Tick Motion Warmup before starting.' and not m.sent(), err)
+    b.close(); srv.shutdown()
+
     # 6. Homing direction reversed ($23 = 7): all moves inside the positive envelope.
     m = Machine(K=30, fw={'23': '7'})
     srv, b, page, errs = open_window(pw, m)
@@ -169,6 +184,8 @@ with sync_playwright() as pw:
     check('no firmware: spindle off', page.is_disabled('#sw-enable-spindle'))
     page.click('#sw-start-btn')
     check('no firmware: nothing sent', not m.sent())
+    err = page.inner_text('#sw-error')
+    check('no firmware: Start says why nothing can run (old bug: "Enable ..." with both boxes locked)', 'Nothing can run' in err and 'firmware' in err and 'Enable' not in err, err)
     shot(page, '06-no-firmware')
     b.close(); srv.shutdown()
 

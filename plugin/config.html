@@ -833,7 +833,7 @@
   <p class="sw-error" id="sw-error" style="display:none;"></p>
 
   <div class="sw-button-row">
-    <span class="sw-build-label">build 0.4.2</span>
+    <span class="sw-build-label">build 0.4.3</span>
     <button type="button" class="sw-btn sw-btn-secondary" id="sw-close-btn">Close</button>
     <button type="button" class="sw-btn sw-btn-success" id="sw-start-btn">Start Warmup</button>
   </div>
@@ -1533,7 +1533,21 @@ var MW = (function () {
     spindleEnabled = enableSpindleEl.checked && spindleAllowed;
     motionEnabled = enableMotionEl.checked && motionConfigReady;
     zMotionEnabled = motionEnabled && enableZMotionEl.checked;
-    if (!spindleEnabled && !motionEnabled) { showError('Enable Spindle Warmup, Motion Warmup, or both before starting.'); return; }
+    if (!spindleEnabled && !motionEnabled) {
+      if (!spindleAllowed && !motionConfigReady) {
+        // Both are locked off, so asking to tick one would be no help: say why.
+        var why = [];
+        if (fw && !fw.loaded) why.push('the firmware settings could not be read. Check that the controller is connected, then close and reopen this window');
+        else {
+          if (fw && fw.laserMode) why.push('laser mode is on ($32 = 1), so Spindle Warmup is off');
+          if (fw && !fw.motionOk) why.push('Motion Warmup needs ' + fw.motionProblems.join('; '));
+        }
+        showError('Nothing can run: ' + (why.join('. ') || 'the machine settings are not ready') + '.');
+      } else if (!spindleAllowed) showError('Tick Motion Warmup before starting.');
+      else if (!motionConfigReady) showError('Tick Spindle Warmup before starting.');
+      else showError('Tick Spindle Warmup, Motion Warmup, or both before starting.');
+      return;
+    }
 
     if (motionBusy) return;
     startBtn.disabled = true;
