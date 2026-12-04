@@ -57,6 +57,7 @@ class Machine:
         self.put_settings = []
         self.update_info = {'hasUpdate': False, 'currentVersion': '0.4.1', 'latestVersion': '0.4.1', 'releaseNotes': ''}
         self.update_calls = 0
+        self.update_checks = 0
         self.update_fails = False
 
     # -- helpers --
@@ -178,6 +179,7 @@ def make_server(machine, port=0):
             elif p == '/api/settings':
                 self.send_json({'homeLocation': 'back-right', 'senderPort': 8090})
             elif p.startswith('/api/plugins/') and p.endswith('/check-update'):
+                machine.update_checks += 1
                 self.send_json(machine.update_info)
             elif p.startswith('/api/plugins/') and p.endswith('/settings'):
                 self.send_json(machine.saved)

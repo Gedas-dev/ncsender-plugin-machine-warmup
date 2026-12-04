@@ -210,7 +210,35 @@ with sync_playwright() as pw:
     check('update: a failed update is reported', ok and page.inner_text('#sw-upd-go') == 'Try again')
     b.close(); srv.shutdown()
 
-    # 10. Screen sizes: nothing scrolls sideways, buttons reachable, no errors.
+    # 10. Closing the window mid-run (ncSender removes it from its page): stops like Stop, timers end.
+    m = Machine(K=30)
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    wait(lambda: len(corner_moves(m)) >= 3 and m.spindle > 0, 20)
+    t_close = time.time()
+    page.evaluate("document.querySelector('.dlg').remove()")
+    ok = wait(lambda: 'M5' in [c for t, c in m.log if t >= t_close], 3)
+    check('closed window: spindle stopped (old bug: warmup kept running unseen)', ok and m.spindle == 0)
+    wait(lambda: m.state()['machineState']['status'] == 'Idle', 10)
+    time.sleep(1.0)
+    after = [c for t, c in m.log if t >= t_close and c.startswith('G53')]
+    check('closed window: back to center, no more corners', len(after) <= 1 and abs(m.pos['x'] + 400) < 1e-6 and abs(m.pos['y'] + 300) < 1e-6, (after, m.pos))
+    n = m.update_checks
+    time.sleep(2.5)  # 30 min of page time at K=30 is 60 s; checks before close only
+    check('closed window: no page errors', not errs, errs)
+    b.close(); srv.shutdown()
+    m = Machine(K=3000)  # 30 min of page time = 0.6 s
+    srv, b, page, errs = open_window(pw, m)
+    time.sleep(2.0)
+    open_checks = m.update_checks
+    page.evaluate("document.querySelector('.dlg').remove()")
+    time.sleep(0.5)
+    n = m.update_checks
+    time.sleep(3.0)
+    check('closed window: update checks stop (old bug: a timer per opening)', open_checks >= 2 and m.update_checks == n, (open_checks, n, m.update_checks))
+    b.close(); srv.shutdown()
+
+    # 11. Screen sizes: nothing scrolls sideways, buttons reachable, no errors.
     for w, h in ((3840, 2160), (1920, 1080), (1280, 800), (1024, 700), (800, 600), (390, 844)):
         m = Machine(K=30)
         srv, b, page, errs = open_window(pw, m, w, h)

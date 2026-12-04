@@ -1,6 +1,5 @@
 ## What's Changed
 
-### New Features
-- **Update button**: when a newer Machine Warmup is on GitHub, a banner at the top of its window offers Update now and What's new. It installs through ncSender, keeps your settings, and waits while a job or the warmup is running. This has only been tested in simulation so far.
-
-![The Machine Warmup window in version 0.4.1](https://raw.githubusercontent.com/Gedas-dev/ncsender-plugin-machine-warmup/v0.4.1/docs/update.gif)
+### Bug Fixes
+- **Closing the window during a warmup**: closing the Machine Warmup window now stops the warmup the same as Stop: the spindle stops and the machine returns to center. Before, it could keep running out of sight with no Stop button. This has only been tested in simulation so far.
+- **Update checks after closing**: the window's update check now ends when the window closes, instead of adding another one every time it is opened.

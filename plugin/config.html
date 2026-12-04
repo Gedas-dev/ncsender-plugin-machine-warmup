@@ -833,7 +833,7 @@
   <p class="sw-error" id="sw-error" style="display:none;"></p>
 
   <div class="sw-button-row">
-    <span class="sw-build-label">build 0.4.1</span>
+    <span class="sw-build-label">build 0.4.2</span>
     <button type="button" class="sw-btn sw-btn-secondary" id="sw-close-btn">Close</button>
     <button type="button" class="sw-btn sw-btn-success" id="sw-start-btn">Start Warmup</button>
   </div>
@@ -1611,6 +1611,19 @@ var MW = (function () {
   window.addEventListener('pagehide', emergencySpindleStop);
   window.addEventListener('beforeunload', emergencySpindleStop);
 
+  // ncSender may show this window inside its own page rather than a frame, so
+  // closing it does not unload anything. Watch for the window leaving the page:
+  // then stop the warmup exactly like Stop (spindle off, back to center) and
+  // end this window's timers, so nothing keeps running unseen or piles up.
+  var rootEl = document.querySelector('.sw-dialog');
+  var closeWatchers = [];
+  var closeWatch = setInterval(function () {
+    if (rootEl && document.body.contains(rootEl)) return;
+    clearInterval(closeWatch);
+    closeWatchers.forEach(function (f) { f(); });
+    if (warmupActive) stopWarmup();
+  }, 500);
+
   function saveSettings() {
     var s = {
       spindleEnabled: enableSpindleEl.checked,
@@ -1696,7 +1709,8 @@ var MW = (function () {
       });
     });
     setTimeout(check, 1200);
-    setInterval(check, UPD_EVERY_MS);
+    var updTimer = setInterval(check, UPD_EVERY_MS);
+    closeWatchers.push(function () { clearInterval(updTimer); });
   })();
 
   setControlsDisabled(true);

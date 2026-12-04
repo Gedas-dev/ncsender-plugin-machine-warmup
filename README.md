@@ -2,7 +2,7 @@
 
 ### Machine Warmup for ncSender
 
-**Version 0.4.1** · [Download the latest release](https://github.com/Gedas-dev/ncsender-plugin-machine-warmup/releases/latest)
+**Version 0.4.2** · [Download the latest release](https://github.com/Gedas-dev/ncsender-plugin-machine-warmup/releases/latest)
 
 An [ncSender](https://github.com/siganberg/ncSender) plugin that warms up your CNC before a job: the **spindle** ramps up through its speed range, and the **X, Y and Z motors** run an X pattern across the machine with a feed that ramps up too. One button, a set time, and the machine is back at the center when it is done.
 
@@ -59,7 +59,7 @@ All moves are absolute machine moves (`G53 G1`), so your work offsets are never 
 #### Questions
 
 - **Do I need to home first?** No, Motion Warmup homes for you. Spindle Warmup alone does not move the machine.
-- **What happens if I close the window while it runs?** The plugin sends M5 as the window closes, the move in progress finishes and the machine stays there. Press Stop first when you can: it is the cleaner way.
+- **What happens if I close the window while it runs?** The same as pressing Stop: the spindle stops, the current short move finishes and the machine returns to center.
 - **What if the machine goes into alarm?** The warmup stops, the spindle is stopped and the window shows the alarm.
 
 #### Testing
