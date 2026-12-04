@@ -1,0 +1,1618 @@
+<style>
+  .sw-dialog {
+    padding: 16px 18px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: var(--color-text-primary, #333);
+    max-width: 900px;
+  }
+  .sw-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .sw-top-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+    margin-bottom: 10px;
+  }
+  .sw-description {
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    padding: 6px 10px;
+    background: var(--color-surface-muted, #f5f5f5);
+  }
+  .sw-description summary {
+    font-weight: 600;
+    font-size: 0.82rem;
+    cursor: pointer;
+    color: var(--color-accent, #4a90e2);
+    padding: 2px 0;
+  }
+  .sw-description p {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--color-text-secondary, #666);
+    margin: 6px 0;
+  }
+  .sw-description p:first-of-type {
+    margin-top: 8px;
+  }
+  .sw-duration-box {
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    padding: 6px 10px;
+    background: var(--color-surface-muted, #f5f5f5);
+  }
+  .sw-duration-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 2px;
+  }
+  .sw-duration-header label {
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--color-text-primary, #333);
+  }
+  .sw-duration-header .sw-single-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .sw-section {
+    margin-bottom: 12px;
+  }
+  .sw-section > label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: var(--color-text-primary, #333);
+  }
+
+  /* Group cards (Spindle Warmup / Motion Warmup) */
+  .sw-group {
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 8px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .sw-subgroup {
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    margin-top: 12px;
+    overflow: hidden;
+  }
+  .sw-subgroup .sw-group-header {
+    padding: 6px 12px;
+  }
+  .sw-subgroup .sw-group-header .sw-checkbox-label {
+    font-size: 0.85rem;
+  }
+  .sw-subgroup .sw-group-body {
+    padding: 10px 12px 8px;
+  }
+
+  .sw-group-header {
+    background: var(--color-surface-muted, #f5f5f5);
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--color-border, #ddd);
+  }
+  .sw-group-body {
+    padding: 12px 14px 4px;
+  }
+  .sw-group-body.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .sw-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .sw-checkbox-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+  }
+  .sw-subsection {
+    margin-bottom: 12px;
+  }
+  .sw-subsection > label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--color-text-primary, #333);
+  }
+
+  /* Dual-handle range slider (two overlapping native inputs + a visual fill) */
+  .sw-range-wrap {
+    position: relative;
+    height: 32px;
+    margin: 4px 0 2px;
+  }
+  .sw-range-track {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 6px;
+    transform: translateY(-50%);
+    background: var(--color-border, #ddd);
+    border-radius: 3px;
+  }
+  .sw-range-fill {
+    position: absolute;
+    top: 50%;
+    height: 6px;
+    transform: translateY(-50%);
+    background: linear-gradient(to right, var(--color-success, #43a047), var(--color-danger, #e53935));
+    border-radius: 3px;
+  }
+  .sw-range-wrap input[type="range"] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    background: none;
+    pointer-events: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .sw-range-wrap input[type="range"]::-webkit-slider-runnable-track {
+    -webkit-appearance: none;
+    background: transparent;
+  }
+  .sw-range-wrap input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    pointer-events: auto;
+    width: 22px;
+    height: 22px;
+    margin-top: 5px;
+    border-radius: 50%;
+    border: 2px solid var(--color-surface, #fff);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    cursor: pointer;
+  }
+  .sw-range-wrap input[type="range"]::-moz-range-track {
+    background: transparent;
+    border: none;
+  }
+  .sw-range-wrap input[type="range"]::-moz-range-thumb {
+    pointer-events: auto;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--color-surface, #fff);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    cursor: pointer;
+  }
+  .sw-thumb-min::-webkit-slider-thumb {
+    background: var(--color-success, #43a047);
+  }
+  .sw-thumb-min::-moz-range-thumb {
+    background: var(--color-success, #43a047);
+  }
+  .sw-thumb-max::-webkit-slider-thumb {
+    background: var(--color-danger, #e53935);
+  }
+  .sw-thumb-max::-moz-range-thumb {
+    background: var(--color-danger, #e53935);
+  }
+  .sw-range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+  .sw-range-labels span {
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  .sw-label-min {
+    color: var(--color-success, #43a047);
+  }
+  .sw-label-max {
+    color: var(--color-danger, #e53935);
+  }
+
+  /* Single-handle slider (duration, axis distance) */
+  .sw-single-range input[type="range"]::-webkit-slider-thumb {
+    background: var(--color-accent, #4a90e2);
+  }
+  .sw-single-range input[type="range"]::-moz-range-thumb {
+    background: var(--color-accent, #4a90e2);
+  }
+  .sw-single-range .sw-range-fill {
+    background: var(--color-accent, #4a90e2);
+  }
+  .sw-single-label {
+    color: var(--color-accent, #4a90e2);
+  }
+
+  .sw-form-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .sw-form-group input[type="number"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    font-size: 0.95rem;
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 4px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text-primary, #333);
+  }
+  .sw-subsection select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    font-size: 0.9rem;
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 4px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text-primary, #333);
+    margin-bottom: 4px;
+  }
+  .sw-form-group label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 4px;
+    color: var(--color-text-secondary, #666);
+  }
+  .sw-axis-limits-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .sw-machine-config {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+    background: var(--color-surface-muted, #f5f5f5);
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-bottom: 3px;
+  }
+  .sw-config-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    padding: 1px 0;
+  }
+  .sw-config-row span:first-child {
+    color: var(--color-text-secondary, #666);
+  }
+  .sw-diagram {
+    margin-top: 10px;
+    padding: 8px;
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    background: var(--color-surface-muted, #f5f5f5);
+  }
+  .sw-diagram svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .sw-config-row span:last-child {
+    font-weight: 600;
+    color: var(--color-text-primary, #333);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .sw-help-text {
+    font-size: 0.75rem;
+    color: var(--color-text-secondary, #666);
+    margin-top: 3px;
+    line-height: 1.3;
+  }
+
+  .sw-status {
+    background: var(--color-surface-muted, #f5f5f5);
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 22px;
+  }
+  .sw-status-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+  }
+  .sw-status-row:last-child {
+    margin-bottom: 0;
+  }
+  .sw-status-row span:first-child {
+    color: var(--color-text-secondary, #666);
+  }
+  .sw-status-row span:last-child {
+    font-weight: 600;
+  }
+  .sw-progress-track {
+    height: 8px;
+    background: var(--color-border, #ddd);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .sw-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--color-accent, #4a90e2);
+    transition: width 0.3s linear;
+  }
+
+  .sw-error {
+    background: rgba(226, 74, 74, 0.12);
+    border: 1px solid var(--color-danger, #e53935);
+    color: var(--color-danger, #e53935);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    margin-bottom: 8px;
+    margin-top: 8px;
+  }
+
+  .sw-button-row {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding-top: 10px;
+    margin-top: 6px;
+    border-top: 1px solid var(--color-border, #ddd);
+  }
+  .sw-build-label {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.65rem;
+    color: #999;
+  }
+  .sw-btn {
+    padding: 10px 24px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 0.2s, border-color 0.2s;
+  }
+  .sw-btn-secondary {
+    background: var(--color-surface, #fff);
+    border-color: var(--color-border, #ddd);
+    color: var(--color-text-primary, #333);
+  }
+  .sw-btn-secondary:hover {
+    background: var(--color-surface-muted, #f5f5f5);
+  }
+  .sw-btn-primary {
+    background: var(--color-accent, #4a90e2);
+    border-color: var(--color-accent, #4a90e2);
+    color: white;
+  }
+  .sw-btn-primary:hover {
+    background: var(--color-accent-hover, #3a7bc8);
+  }
+  .sw-btn-success {
+    background: #2e9e3f;
+    border-color: #2e9e3f;
+    color: white;
+  }
+  .sw-btn-success:hover {
+    background: #268034;
+  }
+  .sw-btn-danger {
+    background: #e24a4a;
+    border-color: #e24a4a;
+    color: white;
+  }
+  .sw-btn-danger:hover {
+    background: #c83a3a;
+  }
+  /* Belt-and-suspenders: ID selectors + !important, in case anything in the
+     host app's own stylesheet targets buttons generically with a rule that
+     would otherwise win by cascade order. */
+  #sw-start-btn {
+    background: #2e9e3f !important;
+    border-color: #2e9e3f !important;
+    color: #ffffff !important;
+  }
+  #sw-start-btn:hover {
+    background: #268034 !important;
+  }
+  #sw-stop-btn {
+    background: #e24a4a !important;
+    border-color: #e24a4a !important;
+    color: #ffffff !important;
+  }
+  #sw-stop-btn:hover {
+    background: #c83a3a !important;
+  }
+  .sw-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .sw-focus-overlay {
+    background: var(--color-surface, #fff) !important;
+  }
+  .sw-focus-card {
+    text-align: center;
+    padding: 20px;
+    max-width: 820px;
+    width: 100%;
+  }
+  .sw-focus-title {
+    font-size: 2.6rem;
+    font-weight: 700;
+    color: var(--color-text-primary, #333);
+    margin-bottom: 10px;
+  }
+  .sw-focus-phase {
+    font-size: 1.9rem;
+    font-weight: 600;
+    color: var(--color-accent, #4a90e2);
+    margin-bottom: 24px;
+    min-height: 1.2em;
+  }
+  .sw-focus-stats {
+    display: flex;
+    justify-content: center;
+    gap: 48px;
+    margin-bottom: 32px;
+  }
+  .sw-focus-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sw-focus-stat-label {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--color-text-secondary, #666);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .sw-focus-stat-value {
+    font-size: 4rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--color-text-primary, #333);
+    white-space: nowrap;
+  }
+  .sw-focus-progress-track {
+    height: 14px;
+    background: var(--color-border, #ddd);
+    border-radius: 7px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .sw-focus-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(to right, var(--color-accent, #4a90e2), var(--color-success, #43a047));
+    transition: width 0.3s linear;
+  }
+  .sw-focus-time-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.9rem;
+    font-weight: 600;
+    color: var(--color-text-secondary, #666);
+  }
+  .sw-focus-stop-note {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary, #666);
+    margin-top: 10px;
+    max-width: 320px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .sw-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+  .sw-overlay.visible {
+    display: flex;
+  }
+  .sw-complete-card {
+    background: var(--color-surface, #fff);
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 8px;
+    padding: 24px 28px;
+    max-width: 380px;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+  .sw-complete-icon {
+    font-size: 2.2rem;
+    margin-bottom: 8px;
+  }
+  .sw-complete-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-text-primary, #333);
+    margin-bottom: 10px;
+  }
+  .sw-complete-summary {
+    font-size: 0.9rem;
+    color: var(--color-text-secondary, #666);
+    line-height: 1.6;
+    margin-bottom: 20px;
+    text-align: left;
+  }
+  .sw-complete-summary strong {
+    color: var(--color-text-primary, #333);
+  }
+  .sw-complete-summary p {
+    margin: 0 0 8px;
+  }
+  .sw-complete-summary p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* ---- 0.4.0: notes, live path map, spinning spindle, animated diagram ---- */
+  .sw-note {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--color-warning, #b26a00);
+    background: rgba(255, 160, 0, 0.10);
+    border: 1px solid rgba(255, 160, 0, 0.45);
+    border-radius: 5px;
+    padding: 5px 8px;
+    margin: 6px 0 0;
+  }
+  .sw-diagram .mw-trail {
+    stroke-dasharray: 4 5;
+    animation: mw-dash 1.2s linear infinite;
+  }
+  @keyframes mw-dash { to { stroke-dashoffset: -18; } }
+
+  .sw-live {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 36px;
+    margin: 0 auto 22px;
+  }
+  .sw-live-map {
+    width: 260px;
+    height: 180px;
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 8px;
+    background: var(--color-surface-muted, #f5f5f5);
+  }
+  .sw-live-map svg { width: 100%; height: 100%; display: block; }
+  .sw-spin-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary, #666);
+  }
+  .sw-spin {
+    width: 110px;
+    height: 110px;
+    transform-origin: 50% 50%;
+    animation: mw-spin 1s linear infinite;
+    animation-play-state: paused;
+  }
+  .sw-spin.running { animation-play-state: running; }
+  @keyframes mw-spin { to { transform: rotate(360deg); } }
+  .sw-heat-fill {
+    background: linear-gradient(to right, #3b82f6, #f59e0b 60%, #ef4444) !important;
+  }
+  @media (max-width: 760px) {
+    .sw-top-row, .sw-columns { grid-template-columns: 1fr; }
+    .sw-focus-title { font-size: 1.8rem; }
+    .sw-focus-phase { font-size: 1.3rem; margin-bottom: 14px; }
+    .sw-focus-stats { gap: 20px; flex-wrap: wrap; }
+    .sw-focus-stat-label { font-size: 1rem; }
+    .sw-focus-stat-value { font-size: 2.2rem; }
+    .sw-focus-time-row { font-size: 1.1rem; }
+    .sw-live { gap: 16px; flex-wrap: wrap; }
+    .sw-live-map { width: 200px; height: 140px; }
+    .sw-spin { width: 80px; height: 80px; }
+    .sw-build-label { position: static; transform: none; }
+    .sw-button-row { flex-wrap: wrap; }
+  }
+  @media (max-height: 620px) {
+    .sw-live { display: none; }
+  }
+  .sw-focus-overlay { overflow-y: auto; }
+  @media (prefers-reduced-motion: reduce) {
+    .sw-diagram .mw-trail, .sw-spin { animation: none !important; }
+    .sw-diagram .mw-dot { display: none; }
+  }
+</style>
+
+<div class="sw-dialog">
+  <div class="sw-top-row">
+    <details class="sw-description">
+      <summary>How this plugin works</summary>
+      <p>Warms up the spindle and/or the X/Y/Z axis motors before a job so they're not cold when cutting starts.</p>
+      <p><strong>Spindle Warmup</strong> ramps the spindle RPM from the start speed to the end speed over the warmup duration, then stops it.</p>
+      <p><strong>Motion Warmup</strong> homes all axes, moves X/Y to the center of their travel, then repeatedly traces an "X" pattern &mdash; out to each of four corners and back to center &mdash; ramping the feed rate from the start value to the end value as it goes. If Z motion is on, Z plunges down by the plunge depth at each corner and comes back up at the center.</p>
+      <p>Travel limits, homing direction, pull-off, axis speeds, spindle range and laser mode are read from the firmware every time the window opens. All moves are in machine coordinates (G53), so your work offsets are never touched. If Stop is pressed, the machine finishes its current move and returns to center; on an error the spindle is stopped at once.</p>
+    </details>
+    <div class="sw-duration-box">
+      <div class="sw-duration-header">
+        <label for="sw-duration">Warmup Duration</label>
+        <span class="sw-single-label" id="sw-duration-label">5 min</span>
+      </div>
+      <div class="sw-range-wrap sw-single-range">
+        <div class="sw-range-track"></div>
+        <div class="sw-range-fill" id="sw-duration-fill"></div>
+        <input type="range" id="sw-duration" min="1" max="30" step="1" value="5">
+      </div>
+    </div>
+  </div>
+
+  <div class="sw-columns">
+  <!-- Spindle Warmup -->
+  <div class="sw-group">
+    <div class="sw-group-header">
+      <label class="sw-checkbox-label">
+        <input type="checkbox" id="sw-enable-spindle" checked>
+        Spindle Warmup
+      </label>
+    </div>
+    <div class="sw-group-body" id="sw-spindle-body">
+      <div class="sw-subsection">
+        <label>Spindle Speed (start &rarr; end)</label>
+        <div class="sw-range-wrap">
+          <div class="sw-range-track"></div>
+          <div class="sw-range-fill" id="sw-rpm-fill"></div>
+          <input type="range" class="sw-thumb-min" id="sw-min-rpm" min="0" max="24000" step="100" value="5000" aria-label="Start RPM">
+          <input type="range" class="sw-thumb-max" id="sw-max-rpm" min="0" max="24000" step="100" value="20000" aria-label="End RPM">
+        </div>
+        <div class="sw-range-labels">
+          <span class="sw-label-min" id="sw-min-rpm-label">5000 RPM</span>
+          <span class="sw-label-max" id="sw-max-rpm-label">20000 RPM</span>
+        </div>
+        <p class="sw-help-text" id="sw-rpm-help">Equal handles = constant speed.</p>
+      </div>
+      <p class="sw-note" id="sw-spindle-note" style="display:none;"></p>
+
+      <div class="sw-diagram">
+        <svg viewBox="0 0 240 230" xmlns="http://www.w3.org/2000/svg" aria-label="Motion warmup path: center, then corners 1 to 4 with a return to center between each">
+          <path class="mw-trail" d="M120,115 L190,45 M120,115 L190,185 M120,115 L50,185 M120,115 L50,45" fill="none" stroke="var(--color-accent, #4a90e2)" stroke-width="3" stroke-linecap="round" opacity="0.75"></path>
+          <circle cx="190" cy="45" r="15" fill="var(--color-accent, #4a90e2)" stroke="#ffffff" stroke-width="2"></circle>
+          <text x="190" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">1</text>
+          <circle cx="190" cy="185" r="15" fill="var(--color-accent, #4a90e2)" stroke="#ffffff" stroke-width="2"></circle>
+          <text x="190" y="190" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">2</text>
+          <circle cx="50" cy="185" r="15" fill="var(--color-accent, #4a90e2)" stroke="#ffffff" stroke-width="2"></circle>
+          <text x="50" y="190" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">3</text>
+          <circle cx="50" cy="45" r="15" fill="var(--color-accent, #4a90e2)" stroke="#ffffff" stroke-width="2"></circle>
+          <text x="50" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">4</text>
+          <circle class="mw-dot" r="7" fill="#f97316" stroke="#ffffff" stroke-width="2">
+            <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0.125;0.25;0.375;0.5;0.625;0.75;0.875;1" keyTimes="0;0.125;0.25;0.375;0.5;0.625;0.75;0.875;1"
+              path="M120,115 L190,45 L120,115 L190,185 L120,115 L50,185 L120,115 L50,45 L120,115"></animateMotion>
+          </circle>
+          <circle cx="120" cy="115" r="28" fill="#1a2332" stroke="#ffffff" stroke-width="2"></circle>
+          <text x="120" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">CENTER</text>
+          <text x="120" y="124" text-anchor="middle" font-size="9" fill="#c5c9d0">START/END</text>
+          <text x="120" y="218" text-anchor="middle" font-size="11" font-weight="600" fill="var(--color-text-secondary, #666)">Motion Warmup Path</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Motion Warmup -->
+  <div class="sw-group">
+    <div class="sw-group-header">
+      <label class="sw-checkbox-label">
+        <input type="checkbox" id="sw-enable-motion" checked>
+        Motion Warmup
+      </label>
+    </div>
+    <div class="sw-group-body" id="sw-motion-body">
+      <div class="sw-subsection">
+        <label>Machine Configuration <span class="sw-help-text" style="display:inline;">(from firmware)</span></label>
+        <div class="sw-machine-config">
+          <div class="sw-config-row"><span>Home Location</span><span id="sw-home-location-value">&ndash;</span></div>
+          <div class="sw-config-row"><span>X Max Travel</span><span id="sw-x-limit-value">&ndash;</span></div>
+          <div class="sw-config-row"><span>Y Max Travel</span><span id="sw-y-limit-value">&ndash;</span></div>
+          <div class="sw-config-row"><span>Z Max Travel</span><span id="sw-z-limit-value">&ndash;</span></div>
+        </div>
+        <p class="sw-help-text" id="sw-machine-config-status">Reading firmware&hellip;</p>
+      </div>
+
+      <div class="sw-subsection">
+        <div class="sw-duration-header">
+          <label for="sw-x-distance">Total X Motion Distance</label>
+          <span class="sw-single-label" id="sw-x-distance-label">&ndash;</span>
+        </div>
+        <div class="sw-range-wrap sw-single-range">
+          <div class="sw-range-track"></div>
+          <div class="sw-range-fill" id="sw-x-distance-fill"></div>
+          <input type="range" id="sw-x-distance" min="20" max="500" step="10" value="400">
+        </div>
+      </div>
+
+      <div class="sw-subsection">
+        <div class="sw-duration-header">
+          <label for="sw-y-distance">Total Y Motion Distance</label>
+          <span class="sw-single-label" id="sw-y-distance-label">&ndash;</span>
+        </div>
+        <div class="sw-range-wrap sw-single-range">
+          <div class="sw-range-track"></div>
+          <div class="sw-range-fill" id="sw-y-distance-fill"></div>
+          <input type="range" id="sw-y-distance" min="20" max="500" step="10" value="400">
+        </div>
+        <p class="sw-help-text">Total = both sides of center together; each corner is half this far from center.</p>
+      </div>
+
+      <div class="sw-subsection">
+        <label>Motion Feed Rate (start &rarr; end)</label>
+        <div class="sw-range-wrap">
+          <div class="sw-range-track"></div>
+          <div class="sw-range-fill" id="sw-feed-fill"></div>
+          <input type="range" class="sw-thumb-min" id="sw-feed-start" min="1000" max="15000" step="10" value="1000" aria-label="Start feed rate">
+          <input type="range" class="sw-thumb-max" id="sw-feed-end" min="1000" max="15000" step="10" value="5000" aria-label="End feed rate">
+        </div>
+        <div class="sw-range-labels">
+          <span class="sw-label-min" id="sw-feed-start-label">1000 mm/min</span>
+          <span class="sw-label-max" id="sw-feed-end-label">5000 mm/min</span>
+        </div>
+        <p class="sw-help-text" id="sw-feed-help">Equal handles = constant feed.</p>
+      </div>
+
+      <div class="sw-subgroup">
+        <div class="sw-group-header">
+          <label class="sw-checkbox-label">
+            <input type="checkbox" id="sw-enable-z-motion">
+            Z Axis Motion
+          </label>
+        </div>
+        <div class="sw-group-body" id="sw-z-motion-body">
+          <div class="sw-subsection" style="margin-bottom: 0;">
+            <div class="sw-duration-header">
+              <label for="sw-z-distance">Z Plunge Depth</label>
+              <span class="sw-single-label" id="sw-z-distance-label">&ndash;</span>
+            </div>
+            <div class="sw-range-wrap sw-single-range">
+              <div class="sw-range-track"></div>
+              <div class="sw-range-fill" id="sw-z-distance-fill"></div>
+              <input type="range" id="sw-z-distance" min="5" max="100" step="5" value="30">
+            </div>
+            <p class="sw-help-text">Z goes down this far from its home position at each corner. Clear the table and remove the bit, or make sure nothing is within this depth under it.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <p class="sw-error" id="sw-error" style="display:none;"></p>
+
+  <div class="sw-button-row">
+    <span class="sw-build-label">build 0.4.0</span>
+    <button type="button" class="sw-btn sw-btn-secondary" id="sw-close-btn">Close</button>
+    <button type="button" class="sw-btn sw-btn-success" id="sw-start-btn">Start Warmup</button>
+  </div>
+</div>
+
+<div class="sw-overlay sw-focus-overlay" id="sw-focus-overlay">
+  <div class="sw-focus-card">
+    <div class="sw-focus-title">Machine Warmup Running</div>
+    <div class="sw-focus-phase" id="sw-focus-phase" style="display:none;">--</div>
+    <div class="sw-live">
+      <div class="sw-spin-wrap" id="sw-spin-wrap">
+        <svg class="sw-spin" id="sw-spin" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" fill="#1f2937" stroke="#f97316" stroke-width="4"></circle>
+          <g fill="#f8fafc">
+            <path d="M50 50 L50 10 A40 40 0 0 1 78 22 Z" opacity="0.95"></path>
+            <path d="M50 50 L90 50 A40 40 0 0 1 78 78 Z" opacity="0.95"></path>
+            <path d="M50 50 L50 90 A40 40 0 0 1 22 78 Z" opacity="0.95"></path>
+            <path d="M50 50 L10 50 A40 40 0 0 1 22 22 Z" opacity="0.95"></path>
+          </g>
+          <circle cx="50" cy="50" r="9" fill="#f97316"></circle>
+        </svg>
+        <span>Spindle</span>
+      </div>
+      <div class="sw-live-map" id="sw-live-map">
+        <svg viewBox="0 0 260 180" aria-label="Live tool position on the warmup path">
+          <rect id="sw-map-env" x="10" y="10" width="240" height="160" rx="6" fill="none" stroke="var(--color-border, #bbb)" stroke-width="2" stroke-dasharray="5 4"></rect>
+          <path id="sw-map-path" d="" fill="none" stroke="var(--color-accent, #4a90e2)" stroke-width="3" stroke-linecap="round" opacity="0.6"></path>
+          <g id="sw-map-corners"></g>
+          <circle id="sw-map-center" r="6" fill="#f8fafc"></circle>
+          <circle id="sw-map-dot" r="9" fill="#f97316" stroke="#ffffff" stroke-width="2"></circle>
+        </svg>
+      </div>
+    </div>
+    <div class="sw-focus-stats">
+      <div class="sw-focus-stat">
+        <span class="sw-focus-stat-label">Spindle</span>
+        <span class="sw-focus-stat-value" id="sw-current-rpm">-- RPM</span>
+      </div>
+      <div class="sw-focus-stat">
+        <span class="sw-focus-stat-label">Feed Rate</span>
+        <span class="sw-focus-stat-value" id="sw-current-feed">-- mm/min</span>
+      </div>
+    </div>
+    <div class="sw-focus-progress-track">
+      <div class="sw-focus-progress-fill sw-heat-fill" id="sw-progress-fill"></div>
+    </div>
+    <div class="sw-focus-time-row">
+      <span id="sw-time-elapsed">0:00 elapsed</span>
+      <span id="sw-time-remaining">-- remaining</span>
+    </div>
+    <button type="button" class="sw-btn sw-btn-danger" id="sw-stop-btn" style="margin-top:28px; padding:12px 36px;">Stop</button>
+    <p class="sw-focus-stop-note">Pressing Stop stops the spindle, lets the current move finish and returns the machine to center.</p>
+  </div>
+</div>
+
+<div class="sw-overlay" id="sw-complete-overlay">
+  <div class="sw-complete-card">
+    <div class="sw-complete-icon">🔥</div>
+    <div class="sw-complete-title">Machine Warmup Complete</div>
+    <div class="sw-complete-summary" id="sw-complete-summary"></div>
+    <button type="button" class="sw-btn sw-btn-primary" id="sw-complete-ok-btn">OK</button>
+  </div>
+</div>
+
+<script>
+/* MW-CORE-START: pure logic, no page access. tests/warmup.test.cjs runs this block on its own. */
+var MW = (function () {
+  var EDGE_MARGIN = 2;   // mm kept clear of each end of travel, beyond the pull-off
+  var FEED_FLOOR = 1000; // lowest start feed offered, unless the machine is slower than that
+
+  function settingValue(map, id) {
+    if (!map || typeof map !== 'object') return undefined;
+    var e = map[id] !== undefined ? map[id] : map['$' + id];
+    if (e && typeof e === 'object') e = e.value;
+    return e;
+  }
+  function num(map, id) {
+    var v = settingValue(map, id);
+    if (v === undefined || v === null || v === '') return null;
+    v = parseFloat(v);
+    return isFinite(v) ? v : null;
+  }
+  function positive(v) { return v !== null && v > 0 ? v : null; }
+  function mask(map, id) {
+    var v = num(map, id);
+    return v === null ? null : Math.round(v);
+  }
+  function clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
+
+  // Everything the window needs from GET /api/firmware ({ settings: { "130": { value: "855" }, ... } }).
+  function parseFirmware(fw) {
+    var map = fw && fw.settings;
+    var lx = positive(num(map, '130')), ly = positive(num(map, '131')), lz = positive(num(map, '132'));
+    var limits = lx && ly && lz ? { x: lx, y: ly, z: lz } : null;
+    var dir = mask(map, '23');
+    var signs = dir === null ? null : { x: (dir & 1) ? 1 : -1, y: (dir & 2) ? 1 : -1, z: (dir & 4) ? 1 : -1 };
+    var homing = mask(map, '22');
+    var pulloff = num(map, '27');
+    if (pulloff === null || pulloff < 0) pulloff = 1;
+    var rx = positive(num(map, '110')), ry = positive(num(map, '111')), rz = positive(num(map, '112'));
+    var xyRate = rx && ry ? Math.min(rx, ry) : (rx || ry || null);
+    var rpmMax = positive(num(map, '30'));
+    var rpmMin = num(map, '31');
+    if (rpmMax === null) rpmMax = 24000;
+    if (rpmMin === null || rpmMin < 0 || rpmMin >= rpmMax) rpmMin = 0;
+    var mode = mask(map, '32');
+
+    var problems = [];
+    if (!limits) problems.push('axis travel limits ($130/$131/$132)');
+    if (!signs) problems.push('homing direction ($23)');
+    if (homing === null) problems.push('homing settings ($22)');
+    else {
+      if (!(homing & 1)) problems.push('homing is turned off in the firmware ($22)');
+      if (!(homing & 8)) problems.push('"Set machine origin to 0" is off in the firmware\'s homing settings ($22); it must be on to find the center safely');
+    }
+    return {
+      loaded: !!map,
+      motionOk: problems.length === 0,
+      motionProblems: problems,
+      limits: limits,
+      signs: signs,
+      pulloff: pulloff,
+      seekRate: positive(num(map, '25')),
+      rates: { x: rx, y: ry, z: rz },
+      xyRate: xyRate,
+      rpmMin: rpmMin,
+      rpmMax: rpmMax,
+      laserMode: mode === 1
+    };
+  }
+
+  // Slider bounds that keep every corner and the plunge inside the travel.
+  function bounds(cfg) {
+    var keep = Math.max(cfg.pulloff, EDGE_MARGIN);
+    var feedMax = cfg.xyRate || 15000;
+    var b = {
+      feedMin: Math.min(FEED_FLOOR, Math.round(feedMax / 4 / 10) * 10 || 10),
+      feedMax: feedMax,
+      rpmMin: cfg.rpmMin,
+      rpmMax: cfg.rpmMax
+    };
+    if (cfg.limits) {
+      b.xMax = Math.max(20, Math.floor((cfg.limits.x - 2 * keep) / 10) * 10);
+      b.yMax = Math.max(20, Math.floor((cfg.limits.y - 2 * keep) / 10) * 10);
+      b.zMax = Math.max(5, Math.floor((cfg.limits.z - cfg.pulloff - EDGE_MARGIN) / 5) * 5);
+    }
+    return b;
+  }
+
+  // Saved settings from any version (0.3.0 had no RPM or feed), checked and filled in.
+  function normalizeSettings(saved, b) {
+    var s = saved && typeof saved === 'object' ? saved : {};
+    function pick(key, def, lo, hi) {
+      var v = parseFloat(s[key]);
+      return isFinite(v) ? clamp(v, lo, hi) : clamp(def, lo, hi);
+    }
+    function flag(key, def) { return typeof s[key] === 'boolean' ? s[key] : def; }
+    var out = {
+      spindleEnabled: flag('spindleEnabled', true),
+      motionEnabled: flag('motionEnabled', true),
+      zMotionEnabled: flag('zMotionEnabled', false),
+      durationMinutes: Math.round(pick('durationMinutes', 5, 1, 30)),
+      minRpm: pick('minRpm', 5000, b.rpmMin, b.rpmMax),
+      maxRpm: pick('maxRpm', 20000, b.rpmMin, b.rpmMax),
+      feedStart: pick('feedStart', b.feedMin, b.feedMin, b.feedMax),
+      feedEnd: pick('feedEnd', Math.round(b.feedMax * 0.6 / 10) * 10, b.feedMin, b.feedMax)
+    };
+    if (out.maxRpm < out.minRpm) out.maxRpm = out.minRpm;
+    if (out.feedEnd < out.feedStart) out.feedEnd = out.feedStart;
+    if (b.xMax) {
+      out.xDistance = pick('xDistance', b.xMax, 20, b.xMax);
+      out.yDistance = pick('yDistance', b.yMax, 20, b.yMax);
+      out.zDistance = pick('zDistance', Math.min(30, b.zMax), 5, b.zMax);
+    }
+    return out;
+  }
+
+  // Machine positions (G53) for the X pattern. "u" is the distance from the home
+  // switch into the travel; the firmware's homing direction ($23) turns it into a sign.
+  function planPath(cfg, opts) {
+    var L = cfg.limits, s = cfg.signs, p = cfg.pulloff;
+    var keep = Math.max(p, EDGE_MARGIN);
+    var halfX = clamp(opts.xDistance / 2, 0, L.x / 2 - keep);
+    var halfY = clamp(opts.yDistance / 2, 0, L.y / 2 - keep);
+    var depth = opts.zEnabled ? clamp(opts.zDistance, 0, L.z - p - EDGE_MARGIN) : 0;
+    function at(ux, uy, uz) { return { x: s.x * ux, y: s.y * uy, z: s.z * uz }; }
+    var cx = L.x / 2, cy = L.y / 2, top = p, bottom = p + depth;
+    return {
+      halfX: halfX, halfY: halfY, depth: depth,
+      center: at(cx, cy, top),
+      corners: [
+        at(cx + halfX, cy + halfY, bottom),
+        at(cx + halfX, cy - halfY, bottom),
+        at(cx - halfX, cy - halfY, bottom),
+        at(cx - halfX, cy + halfY, bottom)
+      ]
+    };
+  }
+
+  function fmt(v) { return (Math.round(v * 1000) / 1000).toFixed(3); }
+  function moveCommand(to, feed, withZ) {
+    return 'G53 G1 X' + fmt(to.x) + ' Y' + fmt(to.y) + (withZ ? ' Z' + fmt(to.z) : '') + ' F' + Math.round(feed);
+  }
+
+  // How long a move should take: the slowest of the path at the feed and
+  // each axis at its own maximum rate.
+  function moveDurationMs(from, to, feed, rates, withZ) {
+    var dx = Math.abs(to.x - from.x), dy = Math.abs(to.y - from.y), dz = withZ ? Math.abs(to.z - from.z) : 0;
+    var minutes = Math.sqrt(dx * dx + dy * dy + dz * dz) / Math.max(feed, 1);
+    rates = rates || {};
+    if (rates.x) minutes = Math.max(minutes, dx / rates.x);
+    if (rates.y) minutes = Math.max(minutes, dy / rates.y);
+    if (rates.z) minutes = Math.max(minutes, dz / rates.z);
+    return Math.round(minutes * 60000);
+  }
+  // After this long something is wrong (half as long again, plus 8 s).
+  function moveTimeoutMs(from, to, feed, rates, withZ) {
+    return Math.round(moveDurationMs(from, to, feed, rates, withZ) * 1.5 + 8000);
+  }
+
+  // The target itself if it can be reached in about maxMs, else a point on
+  // the way there that can.
+  function stepToward(from, to, feed, rates, withZ, maxMs) {
+    var ms = moveDurationMs(from, to, feed, rates, withZ);
+    if (ms <= maxMs * 1.2) return to;
+    var t = maxMs / ms;
+    return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: withZ ? from.z + (to.z - from.z) * t : from.z };
+  }
+
+  function ramp(fraction, from, to) {
+    return Math.round(from + (to - from) * clamp(fraction, 0, 1));
+  }
+
+  // Why the warmup must not start now, or null when it may.
+  function startBlocker(state, wantMotion) {
+    if (!state || typeof state !== 'object') return 'Could not read the machine state from ncSender.';
+    var job = state.jobLoaded;
+    if (job && (job.status === 'running' || job.status === 'paused')) return 'A job is running or paused. Finish or stop it first.';
+    var ms = state.machineState || {};
+    var status = String(ms.status || '');
+    if (!status) return 'The machine is not connected.';
+    if (status === 'Idle') return null;
+    if (status === 'Alarm' && wantMotion) return null; // homing ($H) clears it
+    if (status === 'Alarm') return 'The machine is in alarm. Home or unlock it first.';
+    return 'The machine is busy (' + status + '). Wait until it is Idle.';
+  }
+
+  return {
+    parseFirmware: parseFirmware, bounds: bounds, normalizeSettings: normalizeSettings,
+    planPath: planPath, moveCommand: moveCommand, moveDurationMs: moveDurationMs, moveTimeoutMs: moveTimeoutMs,
+    ramp: ramp, stepToward: stepToward, startBlocker: startBlocker, clamp: clamp, settingValue: settingValue
+  };
+})();
+/* MW-CORE-END */
+
+(function () {
+  var PLUGIN_ID = 'com.yourname.machinewarmup';
+  var SERVER_PORT = '__SERVER_PORT__';
+  var API_BASE = (window.location && /^https?:/.test(window.location.origin)) ? window.location.origin : ('http://localhost:' + SERVER_PORT);
+  var UPDATE_INTERVAL_MS = 5000; // how often a new spindle speed is sent
+  var TICK_INTERVAL_MS = 1000;   // how often the countdown refreshes
+  var SEGMENT_MS = 5000;         // long legs are split into moves of about this long, so the feed ramps smoothly and Stop answers quickly
+  var clamp = MW.clamp;
+
+  function $(id) { return document.getElementById(id); }
+  var enableSpindleEl = $('sw-enable-spindle'), enableMotionEl = $('sw-enable-motion'), enableZMotionEl = $('sw-enable-z-motion');
+  var spindleBody = $('sw-spindle-body'), motionBody = $('sw-motion-body'), zMotionBody = $('sw-z-motion-body');
+  var durationSlider = $('sw-duration');
+  var minRpmSlider = $('sw-min-rpm'), maxRpmSlider = $('sw-max-rpm');
+  var feedStartSlider = $('sw-feed-start'), feedEndSlider = $('sw-feed-end');
+  var xDistanceSlider = $('sw-x-distance'), yDistanceSlider = $('sw-y-distance'), zDistanceSlider = $('sw-z-distance');
+  var spindleNote = $('sw-spindle-note');
+  var homeLocationValueEl = $('sw-home-location-value');
+  var machineConfigStatus = $('sw-machine-config-status');
+  var focusOverlay = $('sw-focus-overlay'), focusPhaseEl = $('sw-focus-phase');
+  var currentRpmEl = $('sw-current-rpm'), currentFeedEl = $('sw-current-feed');
+  var progressFill = $('sw-progress-fill'), elapsedEl = $('sw-time-elapsed'), remainingEl = $('sw-time-remaining');
+  var startBtn = $('sw-start-btn'), stopBtn = $('sw-stop-btn'), closeBtn = $('sw-close-btn'), errorEl = $('sw-error');
+  var completeOverlay = $('sw-complete-overlay'), completeSummaryEl = $('sw-complete-summary'), completeOkBtn = $('sw-complete-ok-btn');
+  var spinEl = $('sw-spin'), mapPath = $('sw-map-path'), mapDot = $('sw-map-dot'), mapCenter = $('sw-map-center'), mapEnv = $('sw-map-env');
+
+  function showError(message) { errorEl.textContent = message; errorEl.style.display = 'block'; }
+  function clearError() { errorEl.style.display = 'none'; }
+
+  // ---- Firmware / settings state ----
+  var fw = null;            // MW.parseFirmware() result, or null until read
+  var limitsBounds = null;  // MW.bounds()
+  var spindleAllowed = false;
+  var motionConfigReady = false;
+
+  // ---- ncSender API ----
+  var warmupActive = false;
+  function sendGcode(command, options) {
+    options = options || {};
+    return fetch(API_BASE + '/api/send-command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: command, meta: { sourceId: 'plugin', plugin: PLUGIN_ID } })
+    }).then(function (r) { return r.json(); }).then(function (result) {
+      if (result && (result.error || result.success === false)) {
+        var msg = (result.error && result.error.message) || result.error || 'Unknown error';
+        throw new Error('Command "' + command + '" failed: ' + msg);
+      }
+      return true;
+    }).catch(function (error) {
+      console.error('[MachineWarmup] Failed to send command', command, error);
+      if (!options.silent) abortWarmupDueToError(error.message || 'Failed to send command');
+      return false;
+    });
+  }
+  function getJson(path) {
+    return fetch(API_BASE + path, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error(path + ' answered ' + r.status);
+      return r.json();
+    });
+  }
+
+  function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+
+  // Waits for a move to finish. Needs to see the machine leave Idle once (or
+  // enough time to pass for a very short move), so a stale Idle from before the
+  // move started is not taken as done. Time in Hold or Door does not count.
+  function waitForMotionComplete(maxWaitMs) {
+    var deadline = Date.now() + (maxWaitMs || 15000);
+    var started = Date.now();
+    var sawRun = false;
+    function poll() {
+      if (Date.now() > deadline) return Promise.resolve(false);
+      return sleep(200).then(function () { return getJson('/api/server-state'); }).then(function (state) {
+        var status = state && state.machineState && state.machineState.status;
+        if (status === 'Alarm') throw new Error('The machine went into alarm');
+        if (status === 'Idle' && (sawRun || Date.now() - started > 800)) return true;
+        if (status && status !== 'Idle') sawRun = true;
+        if (status === 'Hold' || status === 'Door') deadline += 200;
+        return poll();
+      }, function () { return poll(); });
+    }
+    return poll();
+  }
+
+  // ---- Machine configuration ----
+  function homeLabel(settings) {
+    if (!settings) return null;
+    var c = [settings.homeLocation, settings.machineHomeLocation, settings.homeCorner, settings.homePosition,
+      settings.machine && settings.machine.homeLocation, settings.general && settings.general.homeLocation];
+    for (var i = 0; i < c.length; i++) {
+      if (typeof c[i] !== 'string') continue;
+      var k = c[i].toLowerCase().replace(/[\s_]+/g, '-');
+      if (['back-left', 'back-right', 'front-left', 'front-right'].indexOf(k) !== -1) return k.replace('-', ' ');
+    }
+    return null;
+  }
+
+  function setRange(el, min, max, step) {
+    el.step = step; el.min = min; el.max = max;
+  }
+
+  function applyFirmware(cfg, saved) {
+    fw = cfg;
+    var b = limitsBounds = MW.bounds(cfg);
+    var s = MW.normalizeSettings(saved, b);
+
+    setRange(minRpmSlider, b.rpmMin, b.rpmMax, 1);
+    setRange(maxRpmSlider, b.rpmMin, b.rpmMax, 1);
+    minRpmSlider.value = s.minRpm; maxRpmSlider.value = s.maxRpm;
+    $('sw-rpm-help').textContent = 'Equal handles = constant speed. Range ' + b.rpmMin + '–' + b.rpmMax + ' RPM from $30/$31.';
+
+    setRange(feedStartSlider, b.feedMin, b.feedMax, 1);
+    setRange(feedEndSlider, b.feedMin, b.feedMax, 1);
+    feedStartSlider.value = s.feedStart; feedEndSlider.value = s.feedEnd;
+    $('sw-feed-help').textContent = 'Equal handles = constant feed. Up to ' + b.feedMax + ' mm/min, the slower of X and Y ($110/$111).';
+
+    durationSlider.value = s.durationMinutes;
+    enableSpindleEl.checked = s.spindleEnabled;
+    enableMotionEl.checked = s.motionEnabled;
+    enableZMotionEl.checked = s.zMotionEnabled;
+
+    spindleAllowed = cfg.loaded && !cfg.laserMode;
+    if (!spindleAllowed) {
+      enableSpindleEl.checked = false;
+      spindleNote.style.display = 'block';
+      spindleNote.textContent = cfg.laserMode
+        ? 'Laser mode is on in the firmware ($32 = 1). Spindle Warmup is off so M3 can never fire the laser.'
+        : 'The firmware settings could not be read, so Spindle Warmup is off.';
+    }
+
+    if (cfg.motionOk) {
+      $('sw-x-limit-value').textContent = cfg.limits.x + ' mm';
+      $('sw-y-limit-value').textContent = cfg.limits.y + ' mm';
+      $('sw-z-limit-value').textContent = cfg.limits.z + ' mm';
+      setRange(xDistanceSlider, 20, b.xMax, 10);
+      setRange(yDistanceSlider, 20, b.yMax, 10);
+      setRange(zDistanceSlider, 5, b.zMax, 5);
+      xDistanceSlider.value = s.xDistance; yDistanceSlider.value = s.yDistance; zDistanceSlider.value = s.zDistance;
+      motionConfigReady = true;
+      machineConfigStatus.style.display = 'none';
+    } else {
+      motionConfigReady = false;
+      ['sw-x-limit-value', 'sw-y-limit-value', 'sw-z-limit-value'].forEach(function (id) { $(id).textContent = 'unavailable'; });
+      var reason = cfg.motionProblems.join('; ');
+      machineConfigStatus.textContent = 'Motion Warmup unavailable — could not use ' + reason + '. Close and reopen this plugin to try again.';
+      enableMotionEl.checked = false;
+      showError('Motion Warmup is unavailable: ' + reason + '.');
+    }
+    setControlsDisabled(false);
+    updateAllSliders();
+  }
+
+  function loadEverything() {
+    machineConfigStatus.textContent = 'Reading machine configuration from firmware…';
+    getJson('/api/settings').then(function (s) {
+      homeLocationValueEl.textContent = homeLabel(s) || 'unknown';
+    }, function () { homeLocationValueEl.textContent = 'unknown'; });
+
+    var savedP = getJson('/api/plugins/' + PLUGIN_ID + '/settings').catch(function () { return {}; });
+    var fwP = getJson('/api/firmware').then(MW.parseFirmware, function (e) { return { error: e }; });
+    Promise.all([savedP, fwP]).then(function (r) {
+      var cfg = r[1];
+      if (cfg.error) {
+        cfg = MW.parseFirmware(null);
+        cfg.motionProblems = ['the firmware settings (' + (r[1].error.message || 'no answer') + ')'];
+      }
+      applyFirmware(cfg, r[0]);
+    });
+  }
+
+  // ---- Sliders ----
+  function setupDualSlider(minEl, maxEl, fillEl, minLabelEl, maxLabelEl, unit) {
+    function update() {
+      var lo = parseFloat(minEl.min), hi = parseFloat(minEl.max);
+      var a = parseFloat(minEl.value), z = parseFloat(maxEl.value);
+      if (z < a) {
+        if (document.activeElement === minEl) { a = z; minEl.value = a; } else { z = a; maxEl.value = z; }
+      }
+      var pa = hi > lo ? (a - lo) / (hi - lo) * 100 : 0, pz = hi > lo ? (z - lo) / (hi - lo) * 100 : 0;
+      fillEl.style.left = pa + '%';
+      fillEl.style.width = (pz - pa) + '%';
+      minLabelEl.textContent = Math.round(a) + unit;
+      maxLabelEl.textContent = Math.round(z) + unit;
+    }
+    minEl.addEventListener('input', update);
+    maxEl.addEventListener('input', update);
+    return update;
+  }
+  function setupSingleSlider(el, fillEl, labelEl, unit) {
+    function update() {
+      var lo = parseFloat(el.min), hi = parseFloat(el.max), v = clamp(parseFloat(el.value), lo, hi);
+      fillEl.style.left = '0%';
+      fillEl.style.width = (hi > lo ? (v - lo) / (hi - lo) * 100 : 0) + '%';
+      labelEl.textContent = v + unit;
+    }
+    el.addEventListener('input', update);
+    return update;
+  }
+  var sliderUpdates = [
+    setupDualSlider(minRpmSlider, maxRpmSlider, $('sw-rpm-fill'), $('sw-min-rpm-label'), $('sw-max-rpm-label'), ' RPM'),
+    setupDualSlider(feedStartSlider, feedEndSlider, $('sw-feed-fill'), $('sw-feed-start-label'), $('sw-feed-end-label'), ' mm/min'),
+    setupSingleSlider(durationSlider, $('sw-duration-fill'), $('sw-duration-label'), ' min'),
+    setupSingleSlider(xDistanceSlider, $('sw-x-distance-fill'), $('sw-x-distance-label'), ' mm'),
+    setupSingleSlider(yDistanceSlider, $('sw-y-distance-fill'), $('sw-y-distance-label'), ' mm'),
+    setupSingleSlider(zDistanceSlider, $('sw-z-distance-fill'), $('sw-z-distance-label'), ' mm')
+  ];
+  function updateAllSliders() { sliderUpdates.forEach(function (f) { f(); }); refreshGroupState(); }
+
+  function refreshGroupState() {
+    spindleBody.classList.toggle('disabled', !enableSpindleEl.checked);
+    motionBody.classList.toggle('disabled', !enableMotionEl.checked);
+    zMotionBody.classList.toggle('disabled', !enableZMotionEl.checked);
+  }
+  [enableSpindleEl, enableMotionEl, enableZMotionEl].forEach(function (el) { el.addEventListener('change', refreshGroupState); });
+
+  function setControlsDisabled(disabled) {
+    [enableZMotionEl, durationSlider, minRpmSlider, maxRpmSlider, xDistanceSlider, yDistanceSlider, zDistanceSlider,
+      feedStartSlider, feedEndSlider].forEach(function (el) { el.disabled = disabled; });
+    enableSpindleEl.disabled = disabled || !spindleAllowed;
+    enableMotionEl.disabled = disabled || !motionConfigReady;
+    startBtn.disabled = disabled || !fw || motionBusy;
+    startBtn.textContent = motionBusy && !disabled ? 'Returning to center\u2026' : 'Start Warmup';
+  }
+
+  function toggleRunningUi(isRunning) {
+    focusOverlay.classList.toggle('visible', isRunning);
+    startBtn.style.display = isRunning ? 'none' : 'inline-block';
+    closeBtn.style.display = isRunning ? 'none' : 'inline-block';
+    setControlsDisabled(isRunning);
+    if (!isRunning) setSpin(0);
+  }
+
+  function formatTime(ms) {
+    var t = Math.max(0, Math.round(ms / 1000)), m = Math.floor(t / 60), s = t % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // ---- Live animation (spindle fan + tool dot on the path map) ----
+  function setSpin(rpm) {
+    if (!rpm) { spinEl.classList.remove('running'); return; }
+    spinEl.style.animationDuration = Math.max(0.12, 6000 / rpm).toFixed(2) + 's';
+    spinEl.classList.add('running');
+  }
+
+  var mapScale = null;   // machine -> map
+  var dotAnim = null;    // { from, to, start, ms }
+  function toMap(p) {
+    var u = { x: fw.signs.x * p.x, y: fw.signs.y * p.y };
+    return { x: mapScale.ox + u.x * mapScale.k, y: mapScale.oy + (fw.limits.y - u.y) * mapScale.k };
+  }
+  function setupMap(plan) {
+    var w = 240, h = 160, k = Math.min(w / fw.limits.x, h / fw.limits.y);
+    mapScale = { k: k, ox: 10 + (w - fw.limits.x * k) / 2, oy: 10 + (h - fw.limits.y * k) / 2 };
+    mapEnv.setAttribute('x', mapScale.ox); mapEnv.setAttribute('y', mapScale.oy);
+    mapEnv.setAttribute('width', fw.limits.x * k); mapEnv.setAttribute('height', fw.limits.y * k);
+    var c = toMap(plan.center), d = '';
+    plan.corners.forEach(function (p) { var q = toMap(p); d += 'M' + c.x.toFixed(1) + ',' + c.y.toFixed(1) + ' L' + q.x.toFixed(1) + ',' + q.y.toFixed(1) + ' '; });
+    mapPath.setAttribute('d', d);
+    mapCenter.setAttribute('cx', c.x); mapCenter.setAttribute('cy', c.y);
+    var colors = ['#22c55e', '#f59e0b', '#ef4444', '#3b82f6'], dots = '';
+    plan.corners.forEach(function (p, i) { var q = toMap(p); dots += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="7" fill="' + colors[i] + '"></circle>'; });
+    $('sw-map-corners').innerHTML = dots;
+    placeDot(plan.center);
+    $('sw-live-map').style.display = '';
+  }
+  function placeDot(p) { var q = toMap(p); mapDot.setAttribute('cx', q.x); mapDot.setAttribute('cy', q.y); }
+  function animateDot(from, to, ms) {
+    dotAnim = { from: from, to: to, start: Date.now(), ms: Math.max(ms, 1) };
+    (function frame() {
+      if (!dotAnim || dotAnim.to !== to) return;
+      var t = Math.min((Date.now() - dotAnim.start) / dotAnim.ms, 1);
+      placeDot({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+      if (t < 1) requestAnimationFrame(frame);
+    })();
+  }
+
+  // ---- Warmup run ----
+  var warmupTimer = null, warmupStartTime = null, warmupDurationMs = null, lastSpindleSentAt = 0;
+  var spindleEnabled = false, motionEnabled = false, zMotionEnabled = false;
+  var run = null; // settings captured at Start
+  var motionBusy = false; // a motion sequence is still running (also while returning to center after Stop)
+  var durationTimerFinished = false, motionFinished = false, manualStopTriggered = false, motionStopRequested = false;
+
+  function stopSpindle() { return sendGcode('M5', { silent: true }); }
+
+  function abortWarmupDueToError(message) {
+    if (!warmupActive) { showError(message || 'Machine warmup failed'); return; }
+    warmupActive = false;
+    manualStopTriggered = true;
+    motionStopRequested = true;
+    if (warmupTimer) { clearInterval(warmupTimer); warmupTimer = null; }
+    if (spindleEnabled) stopSpindle(); // never leave the spindle running after an error
+    toggleRunningUi(false);
+    setMotionPhase(null);
+    showError(message || 'Machine warmup failed');
+  }
+
+  function setMotionPhase(text) {
+    focusPhaseEl.style.display = text ? 'block' : 'none';
+    if (text) focusPhaseEl.textContent = text;
+  }
+
+  function showCompletionSummary() {
+    var minutes = Math.round(warmupDurationMs / 60000), parts = [];
+    if (spindleEnabled) {
+      parts.push(run.minRpm === run.maxRpm
+        ? '<p><strong>Spindle:</strong> ran at a constant ' + run.minRpm + ' RPM.</p>'
+        : '<p><strong>Spindle:</strong> ramped from ' + run.minRpm + ' RPM to ' + run.maxRpm + ' RPM.</p>');
+    }
+    if (motionEnabled) {
+      var feed = run.feedStart === run.feedEnd ? 'a constant ' + run.feedStart + ' mm/min' : run.feedStart + ' to ' + run.feedEnd + ' mm/min';
+      var desc = 'Homed, moved to center, then traced an X pattern (' + Math.round(run.plan.halfX * 2) + ' mm on X, ' + Math.round(run.plan.halfY * 2) + ' mm on Y)';
+      if (zMotionEnabled) desc += ' with Z plunging ' + Math.round(run.plan.depth) + ' mm at each corner';
+      parts.push('<p><strong>Motion:</strong> ' + desc + ' at ' + feed + '.</p>');
+    }
+    parts.push('<p>Total duration: <strong>' + minutes + (minutes === 1 ? ' minute' : ' minutes') + '</strong>.</p>');
+    completeSummaryEl.innerHTML = parts.join('');
+    completeOverlay.classList.add('visible');
+  }
+  completeOkBtn.addEventListener('click', function () { completeOverlay.classList.remove('visible'); });
+
+  function maybeShowCompletion() {
+    if (manualStopTriggered) return;
+    if (durationTimerFinished && motionFinished) {
+      warmupActive = false;
+      toggleRunningUi(false);
+      setMotionPhase(null);
+      showCompletionSummary();
+    }
+  }
+
+  function fraction() {
+    return warmupStartTime === null ? 0 : Math.min((Date.now() - warmupStartTime) / warmupDurationMs, 1);
+  }
+
+  function tick() {
+    var elapsed = Date.now() - warmupStartTime, f = fraction();
+    progressFill.style.width = (f * 100) + '%';
+    elapsedEl.textContent = formatTime(elapsed) + ' elapsed';
+    remainingEl.textContent = formatTime(warmupDurationMs - elapsed) + ' remaining';
+    if (f >= 1) {
+      clearInterval(warmupTimer); warmupTimer = null;
+      if (spindleEnabled) { sendGcode('M5'); setSpin(0); currentRpmEl.textContent = 'stopped'; }
+      durationTimerFinished = true;
+      maybeShowCompletion();
+      return;
+    }
+    if (spindleEnabled) {
+      var rpm = MW.ramp(f, run.minRpm, run.maxRpm);
+      currentRpmEl.textContent = rpm + ' RPM';
+      setSpin(rpm);
+      if (Date.now() - lastSpindleSentAt >= UPDATE_INTERVAL_MS) { sendGcode('M3 S' + rpm); lastSpindleSentAt = Date.now(); }
+    }
+  }
+
+  function beginTimedPortion() {
+    warmupStartTime = Date.now();
+    if (spindleEnabled) {
+      sendGcode('M3 S' + run.minRpm);
+      lastSpindleSentAt = Date.now();
+    }
+    warmupTimer = setInterval(tick, TICK_INTERVAL_MS);
+    tick();
+  }
+
+  // One G53 move, then wait until the machine has really finished it.
+  var position = null;
+  function move(to, feed, withZ) {
+    var from = position || to;
+    if (mapScale) animateDot(from, to, MW.moveDurationMs(from, to, feed, fw.rates, withZ));
+    return sendGcode(MW.moveCommand(to, feed, withZ)).then(function (ok) {
+      if (!ok) throw new Error('stopped');
+      return waitForMotionComplete(MW.moveTimeoutMs(from, to, feed, fw.rates, withZ));
+    }).then(function (done) {
+      if (!done) throw new Error('The machine did not finish a move in time. The warmup was stopped.');
+      position = to;
+    });
+  }
+
+  function runMotionSequence() {
+    var plan = run.plan;
+    var corner = 0, toCorner = true;
+    position = null;
+    motionBusy = true;
+    setMotionPhase('Homing all axes...');
+    return sendGcode('$H').then(function (ok) {
+      if (!ok) throw new Error('stopped');
+      return waitForMotionComplete(120000);
+    }).then(function (done) {
+      if (!done) throw new Error('Homing did not finish in time. The warmup was stopped.');
+      if (motionStopRequested) throw new Error('stopped');
+      // After homing the machine sits at the pull-off: that is the plan's top Z.
+      position = { x: fw.signs.x * fw.pulloff, y: fw.signs.y * fw.pulloff, z: plan.center.z };
+      return sendGcode('G90');
+    }).then(function (ok) {
+      if (!ok) throw new Error('stopped');
+      setMotionPhase('Moving to center...');
+      return move(plan.center, fw.seekRate || run.feedStart, false);
+    }).then(function () {
+      if (motionStopRequested) throw new Error('stopped');
+      beginTimedPortion();
+      setMotionPhase('Warming up motion...');
+      function next() {
+        if (motionStopRequested || fraction() >= 1) return Promise.resolve();
+        var feed = MW.ramp(fraction(), run.feedStart, run.feedEnd);
+        currentFeedEl.textContent = feed + ' mm/min';
+        var target = toCorner ? plan.corners[corner] : plan.center;
+        var step = MW.stepToward(position, target, feed, fw.rates, zMotionEnabled, SEGMENT_MS);
+        return move(step, feed, zMotionEnabled).then(function () {
+          if (step !== target) return next(); // more of this leg to go, at the next ramped feed
+          if (!toCorner) corner = (corner + 1) % 4;
+          toCorner = !toCorner;
+          return next();
+        });
+      }
+      return next();
+    }).then(function () {
+      if (position !== plan.center) {
+        setMotionPhase('Returning to center...');
+        return move(plan.center, run.feedStart, zMotionEnabled);
+      }
+    }).catch(function (error) {
+      if (error && error.message !== 'stopped') {
+        console.error('[MachineWarmup] Motion error', error);
+        abortWarmupDueToError(error.message || 'Motion warmup failed');
+      }
+    }).then(function () {
+      dotAnim = null;
+      motionBusy = false;
+      setMotionPhase(null);
+      motionFinished = true;
+      if (!warmupActive) setControlsDisabled(false);
+      if (warmupStartTime === null) durationTimerFinished = true;
+      maybeShowCompletion();
+    });
+  }
+
+  function startWarmup() {
+    clearError();
+    completeOverlay.classList.remove('visible');
+    spindleEnabled = enableSpindleEl.checked && spindleAllowed;
+    motionEnabled = enableMotionEl.checked && motionConfigReady;
+    zMotionEnabled = motionEnabled && enableZMotionEl.checked;
+    if (!spindleEnabled && !motionEnabled) { showError('Enable Spindle Warmup, Motion Warmup, or both before starting.'); return; }
+
+    if (motionBusy) return;
+    startBtn.disabled = true;
+    getJson('/api/server-state').then(function (s) { return s; }, function () { return null; }).then(function (state) {
+      var why = MW.startBlocker(state, motionEnabled);
+      startBtn.disabled = false;
+      if (why) { showError(why); return; }
+      launch();
+    });
+  }
+
+  function launch() {
+    run = {
+      minRpm: Math.round(parseFloat(minRpmSlider.value)),
+      maxRpm: Math.round(parseFloat(maxRpmSlider.value)),
+      feedStart: Math.round(parseFloat(feedStartSlider.value)),
+      feedEnd: Math.round(parseFloat(feedEndSlider.value))
+    };
+    if (motionEnabled) {
+      run.plan = MW.planPath(fw, {
+        xDistance: parseFloat(xDistanceSlider.value), yDistance: parseFloat(yDistanceSlider.value),
+        zDistance: parseFloat(zDistanceSlider.value), zEnabled: zMotionEnabled
+      });
+    }
+    manualStopTriggered = false;
+    motionStopRequested = false;
+    durationTimerFinished = false;
+    motionFinished = !motionEnabled;
+    warmupStartTime = null;
+    warmupActive = true;
+    warmupDurationMs = clamp(parseInt(durationSlider.value, 10) || 1, 1, 30) * 60000;
+
+    currentRpmEl.textContent = spindleEnabled ? '-- RPM' : 'off';
+    currentFeedEl.textContent = motionEnabled ? '-- mm/min' : 'off';
+    $('sw-spin-wrap').style.display = spindleEnabled ? '' : 'none';
+    $('sw-live-map').style.display = 'none';
+    if (motionEnabled) setupMap(run.plan);
+
+    saveSettings();
+    toggleRunningUi(true);
+    progressFill.style.width = '0%';
+    elapsedEl.textContent = '0:00 elapsed';
+    remainingEl.textContent = formatTime(warmupDurationMs) + ' remaining';
+    setMotionPhase(motionEnabled ? 'Preparing...' : null);
+
+    if (motionEnabled) runMotionSequence(); // starts the clock and spindle itself once centered
+    else beginTimedPortion();
+  }
+
+  function stopWarmup() {
+    manualStopTriggered = true;
+    motionStopRequested = true;
+    warmupActive = false;
+    if (warmupTimer) { clearInterval(warmupTimer); warmupTimer = null; }
+    if (spindleEnabled) stopSpindle();
+    toggleRunningUi(false);
+    // runMotionSequence() sees motionStopRequested, lets the current move
+    // finish, returns to center and then ends without the completion popup.
+  }
+
+  startBtn.addEventListener('click', startWarmup);
+  stopBtn.addEventListener('click', stopWarmup);
+  closeBtn.addEventListener('click', function () { window.postMessage({ type: 'close-plugin-dialog' }, '*'); });
+
+  // If the window is closed mid-run, at least stop the spindle. sendBeacon
+  // still goes out while the page is going away; fetch may not.
+  function emergencySpindleStop() {
+    if (!warmupActive || !spindleEnabled) return;
+    var body = JSON.stringify({ command: 'M5', meta: { sourceId: 'plugin', plugin: PLUGIN_ID } });
+    try {
+      if (navigator.sendBeacon && navigator.sendBeacon(API_BASE + '/api/send-command', new Blob([body], { type: 'application/json' }))) return;
+    } catch (e) { /* fall through */ }
+    fetch(API_BASE + '/api/send-command', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
+  }
+  window.addEventListener('pagehide', emergencySpindleStop);
+  window.addEventListener('beforeunload', emergencySpindleStop);
+
+  function saveSettings() {
+    var s = {
+      spindleEnabled: enableSpindleEl.checked,
+      motionEnabled: enableMotionEl.checked,
+      zMotionEnabled: enableZMotionEl.checked,
+      durationMinutes: clamp(parseInt(durationSlider.value, 10) || 1, 1, 30),
+      minRpm: Math.round(parseFloat(minRpmSlider.value)),
+      maxRpm: Math.round(parseFloat(maxRpmSlider.value)),
+      feedStart: Math.round(parseFloat(feedStartSlider.value)),
+      feedEnd: Math.round(parseFloat(feedEndSlider.value))
+    };
+    if (motionConfigReady) {
+      s.xDistance = parseFloat(xDistanceSlider.value);
+      s.yDistance = parseFloat(yDistanceSlider.value);
+      s.zDistance = parseFloat(zDistanceSlider.value);
+    }
+    fetch(API_BASE + '/api/plugins/' + PLUGIN_ID + '/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s)
+    }).catch(function (e) { console.error('[MachineWarmup] Failed to save settings', e); });
+  }
+
+  setControlsDisabled(true);
+  updateAllSliders();
+  loadEverything();
+})();
+</script>

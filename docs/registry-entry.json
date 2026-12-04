@@ -1,0 +1,15 @@
+{
+  "id": "com.yourname.machinewarmup",
+  "name": "Machine Warmup",
+  "author": "Gedas-dev",
+  "description": "Warms up the spindle and the X, Y and Z motors before a job: ramps the spindle RPM, homes, then traces an X pattern to the four corners and back with a ramping feed and optional Z plunges. Everything is read from the firmware.",
+  "category": "utility",
+  "version": "0.4.0",
+  "iconUrl": "https://raw.githubusercontent.com/Gedas-dev/ncsender-plugin-machine-warmup/main/plugin/icon.png",
+  "repository": "https://github.com/Gedas-dev/ncsender-plugin-machine-warmup",
+  "releaseUrl": "https://github.com/Gedas-dev/ncsender-plugin-machine-warmup/releases",
+  "minAppVersion": "2.0.225",
+  "platforms": {
+    "pro-v2": "2.0.316"
+  }
+}
