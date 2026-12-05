@@ -1,4 +1,4 @@
 ## What's Changed
 
 ### Bug Fixes
-- **Start with nothing available**: when neither warmup can run (firmware not readable, or laser mode on with missing travel settings), Start now says why instead of asking you to tick boxes that are locked.
+- **Icon in the plugin list**: the Machine Warmup icon now shows in ncSender's plugin list. The list linked to a picture that was not there.

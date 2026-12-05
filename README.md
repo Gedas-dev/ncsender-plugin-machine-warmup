@@ -2,7 +2,7 @@
 
 ### Machine Warmup for ncSender
 
-**Version 0.4.3** · [Download the latest release](https://github.com/Gedas-dev/ncsender-plugin-machine-warmup/releases/latest)
+**Version 0.4.4** · [Download the latest release](https://github.com/Gedas-dev/ncsender-plugin-machine-warmup/releases/latest)
 
 An [ncSender](https://github.com/siganberg/ncSender) plugin that warms up your CNC before a job: the **spindle** ramps up through its speed range, and the **X, Y and Z motors** run an X pattern across the machine with a feed that ramps up too. One button, a set time, and the machine is back at the center when it is done.
 

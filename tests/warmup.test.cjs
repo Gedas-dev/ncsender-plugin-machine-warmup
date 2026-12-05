@@ -264,4 +264,10 @@ test('files: icon and every picture the README names exist', () => {
   for (const m of README.matchAll(/src="((?:docs|plugin)\/[^"]+)"/g)) assert(fs.existsSync(path.join(ROOT, m[1])), m[1]);
 });
 
+test('files: the icon at the top of the repository is the plugin icon (the registry links to it)', () => {
+  const top = path.join(ROOT, 'icon.png');
+  assert(fs.existsSync(top), 'icon.png at the repository top');
+  assert(fs.readFileSync(top).equals(fs.readFileSync(path.join(ROOT, 'plugin', MANIFEST.icon))), 'same picture as plugin/' + MANIFEST.icon);
+});
+
 console.log('\n' + passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
