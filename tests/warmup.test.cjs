@@ -141,14 +141,11 @@ test('gcode: moves are absolute machine moves (G53 G1), never relative', () => {
   assert(!/G91/.test(HTML.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\/.*$/gm, '')), 'config.html never sends G91');
 });
 
-test('timeout: a long corner move gets enough time (old bug: fixed 15 s)', () => {
-  // 237.5 mm diagonal on X and Y at 1000 mm/min takes about 20 s.
-  const t = MW.moveTimeoutMs({ x: 0, y: 0, z: 0 }, { x: 237.5, y: 237.5, z: 0 }, 1000, {}, false);
-  assert(t > 20150 * 1.5, 'timeout ' + t);
+test('time: a move takes its length at the feed', () => {
   near(MW.moveDurationMs({ x: 0, y: 0, z: 0 }, { x: 0, y: 100, z: 0 }, 1000, {}, false), 6000);
 });
 
-test('timeout: a slow Z axis stretches the time', () => {
+test('time: a slow Z axis stretches the time', () => {
   const fast = MW.moveDurationMs({ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 50 }, 5000, { z: 5000 }, true);
   const slow = MW.moveDurationMs({ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 50 }, 5000, { z: 500 }, true);
   near(slow, 6000);
@@ -232,6 +229,150 @@ test('bounds: a machine slower than 1000 mm/min still gets a usable feed range',
   const b = MW.bounds(MW.parseFirmware(firmware({ 110: '800', 111: '900' })));
   assert.strictEqual(b.feedMax, 800);
   assert(b.feedMin > 0 && b.feedMin < b.feedMax, 'min ' + b.feedMin);
+});
+
+test('path: X, Y and Z stay the pull-off away from the far end, also with a large pull-off', () => {
+  for (const pull of ['0', '1', '3', '6', '10']) {
+    const c = MW.parseFirmware(firmware({ 27: pull })), keep = Math.max(Number(pull), 2);
+    const p = MW.planPath(c, { xDistance: 1e4, yDistance: 1e4, zDistance: MW.bounds(c).zMax, zEnabled: true });
+    for (const k of p.corners) assert(k.x >= -800 + keep && k.y >= -600 + keep && k.z >= -120 + keep, pull + ': ' + JSON.stringify(k));
+  }
+});
+
+test('firmware: homing passes ($44 to $49) that leave an axis out block motion; not set is fine', () => {
+  assert.strictEqual(MW.parseFirmware(firmware({ 44: '4', 45: '3' })).motionOk, true);
+  assert.strictEqual(MW.parseFirmware(firmware({ 44: '7', 45: '0' })).motionOk, true);
+  const c = MW.parseFirmware(firmware({ 44: '3', 45: '0' }));
+  assert.strictEqual(c.motionOk, false);
+  assert(/does not include Z/.test(c.motionProblems.join()));
+});
+
+test('state: details after the colon, connection and tool change are understood', () => {
+  const st = (status, over) => ({ machineState: Object.assign({ status }, over) });
+  assert.strictEqual(MW.statusKind(st('Hold:0')), 'hold');
+  assert.strictEqual(MW.statusKind(st('Alarm:10')), 'alarm');
+  for (const bad of [null, undefined, {}, { machineState: null }, st(undefined), st(5)]) assert.strictEqual(typeof MW.statusKind(bad), 'string');
+  assert.strictEqual(MW.startBlocker(st('Alarm:1'), true), null);
+  assert(/alarm/.test(MW.startBlocker(st('Alarm:1'), false)));
+  assert(/not connected/.test(MW.startBlocker(st('Idle', { connected: false }), true)));
+  assert(/tool change/.test(MW.startBlocker(st('Idle', { isToolChanging: true }), true)));
+});
+
+test('position: read from MPos, compared in mm, also when reported in inches', () => {
+  const at = (m) => MW.machinePos({ machineState: { MPos: m } });
+  assert.deepStrictEqual(plain(at('-400.000,-300.1,-1.5')), { x: -400, y: -300.1, z: -1.5 });
+  for (const bad of [undefined, null, '', '1,2', 'a,b,c', 7, {}]) assert.strictEqual(at(bad), null);
+  const t = { x: -254, y: -127, z: -25.4 };
+  assert.strictEqual(MW.isAt(at('-254,-127,-25.4'), t, true), true);
+  assert.strictEqual(MW.isAt(at('-254,-127,0'), t, true), false);
+  assert.strictEqual(MW.isAt(at('-254,-127,0'), t, false), true, 'Z does not count when it does not move');
+  assert.strictEqual(MW.isAt(at('-10,-5,-1'), t, true, true), true);
+  assert.strictEqual(MW.isAt(at('-10,-5,-1'), t, true, false), false);
+  assert.strictEqual(MW.isAt(null, t, true), null);
+});
+
+test('commands: a refused, failed or flushed command is never taken as done', () => {
+  for (const ok of [{ status: 'success' }, { success: true }, { status: 'success', error: null }, {}]) assert.strictEqual(MW.commandFailure(ok), null);
+  assert(/HOLD/.test(MW.commandFailure({ status: 'skipped', reason: 'Command cancelled: not allowed during HOLD' })));
+  assert(/error:9/.test(MW.commandFailure({ status: 'error', error: { message: 'error:9' } })));
+  assert.strictEqual(MW.commandFailure({ status: 'error', error: 'not connected' }), 'not connected');
+  for (const bad of [null, undefined, 'x', { status: 'flushed' }, { status: 'error' }, { success: false }]) assert(MW.commandFailure(bad), JSON.stringify(bad));
+});
+
+// ---- commands.js: the watchdog, run the way ncSender runs it, with a clock we move by hand ----
+const COMMANDS = fs.readFileSync(path.join(ROOT, 'plugin', 'commands.js'), 'utf8');
+function watchdog(over) {
+  const w = { now: 1e6, sent: [], answer: { ok: true, lines: [] }, server: { connected: true, machineStatus: 'Idle', jobStatus: null } };
+  const ctx = {
+    Date: { now: () => w.now },
+    pluginContext: Object.assign({
+      getServerState: () => w.server,
+      setInterval: (f, ms) => { w.tick = f; w.every = ms; return 1; },
+      sendCommand: (c, shown, cb) => { w.sent.push(c); if (cb && w.answer) cb(w.answer); }
+    }, over)
+  };
+  vm.runInNewContext(COMMANDS, ctx);
+  w.ask = (action, run) => plain(ctx.onRequest({ action, run: run === undefined ? 'a' : run }));
+  w.ctx = ctx;
+  w.pass = (sec, each) => { for (let i = 0; i < sec; i++) { w.now += 1000; if (each) each(i); w.tick(); } };
+  return w;
+}
+
+test('watchdog: sends nothing while the window reports, and nothing on its own', () => {
+  const w = watchdog();
+  w.pass(600); assert.deepStrictEqual(w.sent, []);
+  w.ask('beat'); w.pass(600, () => w.ask('beat'));
+  assert.deepStrictEqual(w.sent, []);
+  w.ask('end'); w.pass(600);
+  assert.deepStrictEqual(w.sent, [], 'ended by the window itself');
+});
+
+test('watchdog: the window goes quiet: one M5 after about 10 s, and the window is told when it is back', () => {
+  const w = watchdog();
+  w.ask('beat'); w.pass(9); assert.deepStrictEqual(w.sent, []);
+  w.pass(2); assert.deepStrictEqual(w.sent, ['M5']);
+  w.pass(600); assert.deepStrictEqual(w.sent, ['M5'], 'once is enough when it was accepted');
+  assert.strictEqual(w.ask('beat').stopped, true);
+  w.pass(60); assert.deepStrictEqual(w.sent, ['M5'], 'the old warmup does not arm it again');
+  assert.strictEqual(w.ask('beat', 'b').stopped, false, 'a new warmup does');
+  w.pass(11); assert.deepStrictEqual(w.sent, ['M5', 'M5']);
+});
+
+test('watchdog: never sends M5 into a job', () => {
+  for (const job of ['running', 'paused']) {
+    const w = watchdog();
+    w.ask('beat'); w.server.jobStatus = job; w.pass(60);
+    w.ask('stop'); w.pass(60);
+    w.server.jobStatus = 'completed'; w.pass(60);
+    assert.deepStrictEqual(w.sent, [], job);
+  }
+});
+
+test('watchdog: waits out a hold, a door, an alarm and a lost controller, then stops the spindle', () => {
+  for (const s of [{ machineStatus: 'Hold:0' }, { machineStatus: 'Door:1' }, { machineStatus: 'Alarm:1' }, { connected: false }]) {
+    const w = watchdog();
+    w.ask('beat'); Object.assign(w.server, s); w.pass(60);
+    assert.deepStrictEqual(w.sent, [], JSON.stringify(s));
+    Object.assign(w.server, { connected: true, machineStatus: 'Idle' }); w.pass(1);
+    assert.deepStrictEqual(w.sent, ['M5'], JSON.stringify(s));
+  }
+});
+
+test('watchdog: a refused M5 is sent again, not for ever; an ncSender that never answers gets three', () => {
+  let w = watchdog();
+  w.answer = { ok: false, lines: [] };
+  w.ask('stop'); assert.deepStrictEqual(w.sent, ['M5'], 'stop acts at once');
+  w.pass(30); assert(w.sent.length >= 3 && w.sent.length <= 5, String(w.sent.length));
+  w.answer = { ok: true }; w.pass(10); const n = w.sent.length; w.pass(600); assert.strictEqual(w.sent.length, n);
+  w.answer = { ok: false }; w.ask('stop', 'b'); w.pass(1000);
+  const m = w.sent.length; w.pass(1000); assert.strictEqual(w.sent.length, m, 'gives up after 5 minutes');
+  w = watchdog(); w.answer = null;
+  w.ask('stop'); w.pass(1000); assert.strictEqual(w.sent.length, 3);
+});
+
+test('watchdog: held up by another plugin, it first listens for the window again', () => {
+  const w = watchdog();
+  w.ask('beat'); w.pass(3, () => w.ask('beat'));
+  w.now += 300000; w.tick(); assert.deepStrictEqual(w.sent, [], 'reports were waiting too');
+  w.pass(20, () => w.ask('beat')); assert.deepStrictEqual(w.sent, []);
+  w.now += 300000; w.tick(); w.pass(11); assert.deepStrictEqual(w.sent, ['M5'], 'still quiet: stop');
+});
+
+test('watchdog: nonsense requests and a missing server state never throw', () => {
+  const w = watchdog({ getServerState: () => { throw new Error('x'); } });
+  for (const p of [null, undefined, 5, 'x', {}, { action: 'beat' }, { action: 7, run: {} }, { action: 'stop' }, { action: 'end' }]) assert.strictEqual(typeof w.ctx.onRequest(p), 'object');
+  w.pass(30);
+  for (const raw of [null, undefined, 'x', {}, { minRpm: 1 }]) assert.strictEqual(typeof w.ctx.buildInitialConfig(raw), 'object');
+});
+
+test('watchdog: only ever sends M5, uses ES5 only, and the window speaks its language', () => {
+  assert.strictEqual((COMMANDS.match(/sendCommand\(/g) || []).length, 1);
+  const code = COMMANDS.replace(/\/\/.*$/gm, '');
+  assert(!/\b(let|const|class|async|await)\b|=>|`|\.\.\./.test(code), 'ES5 only');
+  assert(!/(ctx|pluginContext)\.log\(/.test(COMMANDS), 'logging crashes the packaged app');
+  assert.strictEqual(MANIFEST.commands, 'commands.js');
+  assert(MANIFEST.events.includes('background'), 'or ncSender does not load commands.js');
+  for (const a of ['beat', 'stop', 'end']) assert(HTML.includes("'" + a + "'") && COMMANDS.includes("'" + a + "'"), a);
 });
 
 test('files: the window scripts parse', () => {

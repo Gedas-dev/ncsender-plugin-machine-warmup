@@ -38,11 +38,12 @@ jobs:
 
       - name: Check plugin
         run: |
+          node --check plugin/commands.js
           node tests/warmup.test.cjs
           jq -e '.id and .name and .version' plugin/manifest.json > /dev/null
           # Logging through the plugin context crashes the packaged ncSender app. Keep it out.
-          if grep -nE '(ctx|pluginContext)\.log\(' plugin/index.js; then
-            echo "plugin/index.js must not log through the plugin context"
+          if grep -nE '(ctx|pluginContext)\.log\(' plugin/index.js plugin/commands.js; then
+            echo "The plugin must not log through the plugin context"
             exit 1
           fi
           VERSION="$(jq -r '.version' plugin/manifest.json)"

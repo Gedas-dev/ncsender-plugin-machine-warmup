@@ -20,7 +20,7 @@ def check(name, cond, detail=''):
 
 def open_window(pw, machine, width=1280, height=900):
     srv = make_server(machine)
-    browser = pw.chromium.launch()
+    browser = launch(pw)
     page = browser.new_page(viewport={'width': width, 'height': height})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -29,6 +29,13 @@ def open_window(pw, machine, width=1280, height=900):
     page.goto('http://127.0.0.1:%d/' % srv.server_address[1])
     page.wait_for_function("document.getElementById('sw-x-limit-value').textContent !== '–' || document.getElementById('sw-error').style.display === 'block'")
     return srv, browser, page, errors
+
+
+def launch(pw):
+    try:
+        return pw.chromium.launch()
+    except Exception:  # no Playwright browser here: use the installed Chrome
+        return pw.chromium.launch(channel='chrome')
 
 
 def set_range(page, sel, value):
@@ -116,6 +123,7 @@ with sync_playwright() as pw:
     page.click('#sw-start-btn')
     wait(lambda: len(corner_moves(m)) >= 3 and m.spindle > 0, 20)
     m.alarm = True
+    m.spindle = 0  # a controller in alarm has switched its spindle off
     ok = wait(lambda: page.is_visible('#sw-error'), 10)
     check('alarm shows an error', ok and 'alarm' in page.inner_text('#sw-error').lower(), page.inner_text('#sw-error'))
     check('alarm: M5 sent (old bug: spindle kept running)', m.sent()[-1] == 'M5' or 'M5' in m.sent()[-3:], m.sent()[-4:])
@@ -270,6 +278,232 @@ with sync_playwright() as pw:
         shot(page, '07-size-%dx%d' % (w, h))
         check('%dx%d: no sideways scroll, Stop reachable, no errors' % (w, h), over <= 1 and stop_ok and not errs, (over, stop_box, errs))
         page.click('#sw-stop-btn')
+        b.close(); srv.shutdown()
+
+    # 12. What 0.5.0 fixed. Each of these failed on 0.4.5.
+    def error(page):
+        return ' '.join(page.locator('#sw-error, .sw-spindle-warn').all_inner_texts()) if page.locator('#sw-error').count() else ''
+
+    def run_motion(m, moves=3, **kw):
+        w = open_window(pw, m, **kw)
+        w[2].click('#sw-start-btn')
+        wait(lambda: len(corner_moves(m)) >= moves and (m.spindle > 0 or m.fw['32'] == '1'), 20)
+        return w
+
+    def run_spindle(m):
+        w = open_window(pw, m)
+        w[2].uncheck('#sw-enable-motion')
+        w[2].click('#sw-start-btn')
+        wait(lambda: m.spindle > 0, 10)
+        return w
+
+    def since(m, t):
+        return [c for at, c in m.log if at > t]
+
+    m = Machine(K=30)
+    m.units = 'G20'
+    srv, b, page, errs = open_window(pw, m)
+    set_range(page, '#sw-duration', 1)
+    page.click('#sw-start-btn')
+    ok = wait(lambda: page.is_visible('#sw-complete-overlay') or m.crashes, 60)
+    check('inch mode left on by a program: the warmup still runs in mm', ok and not m.crashes, m.crashes)
+    b.close(); srv.shutdown()
+
+    m = Machine(K=10)
+    srv, b, page, errs = run_motion(m)
+    time.sleep(0.15); m.hold(); time.sleep(0.5); m.user_reset(); t = time.time()
+    wait(lambda: page.is_visible('#sw-error'), 5); time.sleep(1.0)
+    after = [c for c in since(m, t) if c[:2] in ('M3', 'G5', '$H')]
+    check('hold and reset during motion: no move, no M3 afterwards, and it says so', not after and m.spindle == 0 and 'reset' in error(page), (after, error(page)))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=10)
+    srv, b, page, errs = run_spindle(m)
+    time.sleep(0.5); m.user_reset(); t = time.time()
+    wait(lambda: page.is_visible('#sw-error'), 5); time.sleep(1.5)
+    after = [c for c in since(m, t) if c.startswith('M3')]
+    check('reset while only the spindle runs: it is not started again', not after and m.spindle == 0 and 'reset' in error(page), (after, error(page)))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=10)
+    srv, b, page, errs = run_spindle(m)
+    m.offline = True
+    wait(lambda: page.is_visible('#sw-error'), 5)
+    warned = wait(lambda: 'may still be running' in error(page), 5)
+    m.offline = False
+    ok = wait(lambda: m.spindle == 0, 5)
+    cleared = wait(lambda: 'may still be running' not in error(page), 5)
+    check('connection lost: warns, and stops the spindle as soon as it is back', warned and ok and cleared, error(page))
+    b.close(); srv.shutdown()
+
+    for name, kind in (('only the spindle', run_spindle), ('motion too', run_motion)):
+        m = Machine(K=10)
+        srv, b, page, errs = kind(m)
+        m.refuse = {'M5': 'send timed out'}
+        page.click('#sw-stop-btn')
+        warned = wait(lambda: 'may still be running' in error(page) and 'send timed out' in error(page), 10)
+        asked = wait(lambda: any(r.get('action') == 'stop' for r in m.requests), 3)
+        m.refuse = {}
+        ok = wait(lambda: m.spindle == 0 and 'may still be running' not in error(page), 10)
+        check('Stop refused (%s): warns, asks the watchdog, keeps trying until it is off' % name, warned and asked and ok, (warned, asked, m.spindle, error(page)))
+        b.close(); srv.shutdown()
+
+    m = Machine(K=10)
+    srv, b, page, errs = run_spindle(m)
+    m.hold()
+    page.click('#sw-stop-btn')
+    warned = wait(lambda: 'may still be running' in error(page) and 'HOLD' in error(page), 5)
+    m.held = False
+    check('Stop during a feed hold: says the spindle still runs, stops it after the hold', warned and wait(lambda: m.spindle == 0, 5), error(page))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=30)
+    srv, b, page, errs = open_window(pw, m)
+    page.uncheck('#sw-enable-motion'); set_range(page, '#sw-duration', 1)
+    m.refuse = {'M5': 'send timed out'}
+    page.click('#sw-start-btn')
+    wait(lambda: any('refused' in c for c in m.sent()), 20); time.sleep(0.4)
+    early = page.is_visible('#sw-complete-overlay')
+    m.refuse = {}
+    ok = wait(lambda: page.is_visible('#sw-complete-overlay'), 5)
+    check('normal end: "Complete" only after the spindle has really stopped', not early and ok and m.spindle == 0, (early, ok))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=30, fw={'32': '1'})
+    m.spindle = 100  # beam on at low power for focusing
+    srv, b, page, errs = open_window(pw, m)
+    set_range(page, '#sw-duration', 1)
+    page.click('#sw-start-btn')
+    wait(lambda: len(corner_moves(m)) >= 2, 20)
+    s = m.sent()
+    check('laser: a beam that was on is off before anything moves', m.spindle == 0 and s[0] == 'M5' and s.index('$H') == 1 and 'M5' in s[2:4], s[:5])
+    b.close(); srv.shutdown()
+
+    for name, kind in (('only the spindle', run_spindle), ('motion too', run_motion)):
+        m = Machine(K=10)
+        srv, b, page, errs = kind(m)
+        m.job = 'running'; m.spindle = 18000
+        time.sleep(0.25); t = time.time()  # one look at the machine every second, 0.1 s here
+        wait(lambda: page.is_visible('#sw-error'), 5); time.sleep(1.5)
+        check('a job started elsewhere (%s): the warmup ends and sends nothing into it' % name, not since(m, t) and m.spindle == 18000 and 'job' in error(page).lower(), (since(m, t), m.spindle, error(page)))
+        b.close(); srv.shutdown()
+
+    m = Machine(K=30)
+    m.override = 0.25
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    ok = wait(lambda: len(corner_moves(m)) >= 4, 40)
+    check('25 % feed override: slow moves are waited for', ok and not page.is_visible('#sw-error'), error(page))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=60)
+    m.homing_s = 150.0
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    ok = wait(lambda: len(corner_moves(m)) >= 2, 20)
+    check('homing that takes 150 s is waited for', ok and not page.is_visible('#sw-error'), error(page))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=30)
+    srv, b, page, errs = run_motion(m)
+    target = dict(m.pos); m.hold(); time.sleep(1.5)  # 45 s of hold
+    quiet = not page.is_visible('#sw-error')
+    with m.lock:
+        m.held = False; m.frm = dict(m.pos); m.pos = target
+    n = len(corner_moves(m))
+    ok = wait(lambda: len(corner_moves(m)) > n, 10)
+    check('a long feed hold ("Hold:0") is waited for, then the warmup goes on', quiet and ok and not page.is_visible('#sw-error'), error(page))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=30)
+    m.homing_s = 60.0
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    wait(lambda: '$H' in m.sent(), 5)
+    page.click('#sw-stop-btn')
+    text = page.inner_text('#sw-start-btn')
+    wait(lambda: page.inner_text('#sw-start-btn') == 'Start Warmup', 10)
+    check('Stop during homing: says homing is finishing, then nothing more moves', 'homing' in text.lower() and not corner_moves(m), (text, m.sent()))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=10)
+    srv, b, page, errs = run_motion(m)
+    page.goto('about:blank')
+    ok = wait(lambda: m.spindle == 0 and any(r.get('action') == 'stop' for r in m.requests), 5)
+    check('page reloaded or closed: spindle off, and the watchdog is asked to make sure', ok, (m.spindle, m.requests[-2:]))
+    beats = [r for r in m.requests if r.get('action') == 'beat']
+    check('the window reports to the watchdog while the spindle runs, under one name', beats and len(set(r['run'] for r in beats)) == 1 and beats[0]['run'], beats[:3])
+    b.close(); srv.shutdown()
+
+    m = Machine(K=10)
+    srv, b, page, errs = run_spindle(m)
+    m.stopped_by_watchdog = True; t = time.time()
+    wait(lambda: page.is_visible('#sw-error'), 5); time.sleep(1.0)
+    check('spindle stopped by the watchdog: the window ends its warmup too', 'ncSender' in error(page) and not [c for c in since(m, t + 0.3) if c.startswith('M3')], (error(page), since(m, t)))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=30, fw={'32': '1'}, saved={'spindleEnabled': True, 'motionEnabled': True, 'minRpm': 7000})
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    wait(lambda: m.put_settings, 5)
+    check('laser mode: the saved Spindle Warmup choice is kept for later', m.put_settings and m.put_settings[-1]['spindleEnabled'] is True, m.put_settings)
+    b.close(); srv.shutdown()
+    m = Machine(K=30, fw={'131': None}, saved={'motionEnabled': True, 'xDistance': 500, 'yDistance': 400, 'zDistance': 60})
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    wait(lambda: m.put_settings, 5)
+    last = m.put_settings[-1] if m.put_settings else {}
+    check('motion unavailable: its saved choice and distances are kept', last.get('motionEnabled') is True and last.get('xDistance') == 500 and last.get('zDistance') == 60, last)
+    b.close(); srv.shutdown()
+
+    m = Machine(K=30)
+    srv, b, page, errs = open_window(pw, m)
+    for at in ('max', 'min'):
+        page.eval_on_selector_all('#sw-min-rpm, #sw-max-rpm', "(els, at) => els.forEach(e => { e.value = e[at]; e.dispatchEvent(new Event('input')); })", at)
+        box = page.locator('#sw-min-rpm').bounding_box()
+        x = box['x'] + (box['width'] - 11 if at == 'max' else 11); y = box['y'] + 16
+        page.mouse.move(x, y); page.mouse.down(); page.mouse.move(box['x'] + box['width'] / 2, y, steps=5); page.mouse.up()
+        lo, hi = [int(page.input_value(q)) for q in ('#sw-min-rpm', '#sw-max-rpm')]
+        check('both RPM handles at the %s can be pulled apart again' % at, hi - lo > 5000, (lo, hi))
+    b.close(); srv.shutdown()
+
+    m = Machine(K=30)
+    m.connected = False
+    srv, b, page, errs = open_window(pw, m)
+    page.click('#sw-start-btn')
+    wait(lambda: page.is_visible('#sw-error'), 5)
+    check('not connected, last state Idle: Start is refused', 'not connected' in error(page) and not m.sent(), m.sent())
+    b.close(); srv.shutdown()
+
+    m = Machine(K=10)
+    srv, b, page, errs = open_window(pw, m, 844, 390)
+    page.uncheck('#sw-enable-motion'); page.click('#sw-start-btn')
+    wait(lambda: m.spindle > 0, 10)
+    top = page.locator('.sw-focus-title').bounding_box()['y']
+    m.refuse = {'M5': 'send timed out'}
+    page.click('#sw-stop-btn')
+    wait(lambda: page.is_visible('#sw-spindle-warn'), 5); time.sleep(0.2)
+    box = page.locator('#sw-spindle-warn').bounding_box()
+    check('phone on its side: running screen not cut off at the top, the spindle warning is in view', top >= 0 and 0 <= box['y'] <= 390 - box['height'], (top, box))
+    b.close(); srv.shutdown()
+
+    # 13. Buttons: one size, Close last in the top bar and reachable on every page.
+    for w, h in ((1280, 800), (390, 844)):
+        m = Machine(K=10)
+        m.update_info = {'hasUpdate': True, 'currentVersion': '0.4.5', 'latestVersion': '0.5.0', 'releaseNotes': '- **A**: b.'}
+        srv, b, page, errs = open_window(pw, m, w, h)
+        wait(lambda: page.is_visible('#sw-upd'), 5)
+        size = "els => els.filter(e => e.offsetParent).map(e => { const c = getComputedStyle(e); return [c.fontSize, c.padding, Math.round(e.getBoundingClientRect().height)].join(' '); })"
+        sizes = set(page.eval_on_selector_all('.sw-btn', size))
+        last = page.evaluate("(() => { const t = document.querySelector('.sw-top-bar'); return t.lastElementChild.id; })()")
+        page.click('#sw-start-btn')
+        wait(lambda: page.is_visible('#sw-stop-btn'), 5)
+        sizes |= set(page.eval_on_selector_all('#sw-focus-overlay .sw-btn', size))
+        hit = page.evaluate("(() => { const r = document.querySelector('#sw-focus-overlay .sw-overlay-close').getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e && e.className; })()")
+        check('%dx%d: one button size, Close last in the top bar and free while running' % (w, h), len(sizes) == 1 and last == 'sw-close-btn' and 'sw-overlay-close' in str(hit), (sizes, last, hit))
+        shot(page, '11-running-%dx%d' % (w, h))
+        page.click('#sw-focus-overlay .sw-overlay-close')
+        check('%dx%d: Close while running stops the warmup' % (w, h), wait(lambda: not page.is_visible('#sw-focus-overlay'), 5))
         b.close(); srv.shutdown()
 
 passed = sum(1 for _, ok in results if ok)

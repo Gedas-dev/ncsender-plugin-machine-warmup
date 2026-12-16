@@ -3,4 +3,4 @@
 • A **live view** shows the spindle speeding up and the tool moving on a map of your machine
 • Travel, homing direction, speeds and laser mode are read from your firmware every time
 • Safer: the spindle stops at once on any error, Z plunges the right way for your machine, and it won't start during a job
-Tested in simulation so far. Reports welcome.
+Reports welcome.

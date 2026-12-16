@@ -376,17 +376,14 @@
     border-top: 1px solid var(--color-border, #ddd);
   }
   .sw-build-label {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 0.65rem;
-    color: #999;
+    font-size: 0.75rem;
+    color: var(--color-text-secondary, #999);
   }
   .sw-btn {
-    padding: 10px 24px;
+    padding: 10px 16px;
+    min-height: 44px;
     border-radius: 4px;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     font-weight: 500;
     cursor: pointer;
     border: 1px solid transparent;
@@ -638,7 +635,6 @@
     .sw-live { gap: 16px; flex-wrap: wrap; }
     .sw-live-map { width: 200px; height: 140px; }
     .sw-spin { width: 80px; height: 80px; }
-    .sw-build-label { position: static; transform: none; }
     .sw-button-row { flex-wrap: wrap; }
   }
   @media (max-height: 620px) {
@@ -660,10 +656,31 @@
   .sw-upd-list { margin: 0; padding: 8px 12px 8px 30px; border-radius: 8px; background: var(--color-surface-muted, #1c252e); color: var(--color-text-primary, #222); font-size: .86em; line-height: 1.5; max-height: 30vh; overflow-y: auto; }
   .sw-upd-list h5 { margin: 6px 0 2px -18px; font-size: .78em; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
   .sw-upd-list h5:first-child { margin-top: 0; }
-  .sw-upd .sw-btn { padding: 6px 14px; }
+  /* ---- 0.5.0 ---- */
+  .sw-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .sw-overlay-close { position: fixed; top: 12px; right: 16px; z-index: 1; }
+  /* Centered, but never cut off at the top when it is taller than the screen. */
+  .sw-focus-overlay { align-items: flex-start !important; }
+  .sw-focus-overlay .sw-focus-card { margin: auto; }
+  @media (max-height: 620px) {
+    .sw-focus-title { font-size: 1.4rem; }
+    .sw-focus-phase { font-size: 1.1rem; margin-bottom: 8px; }
+    .sw-focus-stats { margin-bottom: 10px; }
+    .sw-focus-stat-label { font-size: .9rem; }
+    .sw-focus-stat-value { font-size: 1.6rem; }
+    .sw-focus-time-row { font-size: 1rem; }
+    .sw-focus-card .sw-btn-danger { margin-top: 10px !important; }
+  }
+  .sw-spindle-warn { font-weight: 700; font-size: 0.92rem; }
+  .sw-spindle-warn[hidden] { display: none; }
 </style>
 
 <div class="sw-dialog">
+  <div class="sw-top-bar">
+    <span class="sw-build-label">build 0.5.0</span>
+    <button type="button" class="sw-btn sw-btn-secondary" id="sw-close-btn">Close</button>
+  </div>
+  <p class="sw-error sw-spindle-warn" id="sw-spindle-warn" role="alert" hidden></p>
   <div class="sw-upd" id="sw-upd" role="status" hidden>
     <div class="sw-upd-row">
       <span class="sw-upd-icon" aria-hidden="true">&uarr;</span>
@@ -679,7 +696,7 @@
       <p>Warms up the spindle and/or the X/Y/Z axis motors before a job so they're not cold when cutting starts.</p>
       <p><strong>Spindle Warmup</strong> ramps the spindle RPM from the start speed to the end speed over the warmup duration, then stops it.</p>
       <p><strong>Motion Warmup</strong> homes all axes, moves X/Y to the center of their travel, then repeatedly traces an "X" pattern &mdash; out to each of four corners and back to center &mdash; ramping the feed rate from the start value to the end value as it goes. If Z motion is on, Z plunges down by the plunge depth at each corner and comes back up at the center.</p>
-      <p>Travel limits, homing direction, pull-off, axis speeds, spindle range and laser mode are read from the firmware every time the window opens. All moves are in machine coordinates (G53), so your work offsets are never touched. If Stop is pressed, the machine finishes its current move and returns to center; on an error the spindle is stopped at once.</p>
+      <p>Travel limits, homing direction, pull-off, axis speeds, spindle range and laser mode are read from the firmware every time the window opens. All moves are in machine coordinates (G53) and millimetres, so your work offsets are never touched. If Stop is pressed, the machine finishes its current short move, the spindle stops and the machine returns to center. After a problem (an alarm, a reset, a lost connection) the spindle is stopped and the machine stays where it is. Keep this window open and the screen on: if it goes to sleep, ncSender stops the spindle.</p>
     </details>
     <div class="sw-duration-box">
       <div class="sw-duration-header">
@@ -830,16 +847,15 @@
   </div>
   </div>
 
-  <p class="sw-error" id="sw-error" style="display:none;"></p>
+  <p class="sw-error" id="sw-error" role="alert" style="display:none;"></p>
 
   <div class="sw-button-row">
-    <span class="sw-build-label">build 0.4.5</span>
-    <button type="button" class="sw-btn sw-btn-secondary" id="sw-close-btn">Close</button>
     <button type="button" class="sw-btn sw-btn-success" id="sw-start-btn">Start Warmup</button>
   </div>
 </div>
 
 <div class="sw-overlay sw-focus-overlay" id="sw-focus-overlay">
+  <button type="button" class="sw-btn sw-btn-secondary sw-overlay-close">Close</button>
   <div class="sw-focus-card">
     <div class="sw-focus-title">Machine Warmup Running</div>
     <div class="sw-focus-phase" id="sw-focus-phase" style="display:none;">--</div>
@@ -884,12 +900,14 @@
       <span id="sw-time-elapsed">0:00 elapsed</span>
       <span id="sw-time-remaining">-- remaining</span>
     </div>
-    <button type="button" class="sw-btn sw-btn-danger" id="sw-stop-btn" style="margin-top:28px; padding:12px 36px;">Stop</button>
-    <p class="sw-focus-stop-note">Pressing Stop stops the spindle, lets the current move finish and returns the machine to center.</p>
+    <p class="sw-error sw-spindle-warn" id="sw-focus-warn" role="alert" hidden></p>
+    <button type="button" class="sw-btn sw-btn-danger" id="sw-stop-btn" style="margin-top:28px;">Stop</button>
+    <p class="sw-focus-stop-note">Stop lets the current short move finish, stops the spindle and returns the machine to center. Homing always finishes first. In an emergency use the emergency stop.</p>
   </div>
 </div>
 
 <div class="sw-overlay" id="sw-complete-overlay">
+  <button type="button" class="sw-btn sw-btn-secondary sw-overlay-close">Close</button>
   <div class="sw-complete-card">
     <div class="sw-complete-icon">🔥</div>
     <div class="sw-complete-title">Machine Warmup Complete</div>
@@ -902,6 +920,7 @@
 /* MW-CORE-START: pure logic, no page access. tests/warmup.test.cjs runs this block on its own. */
 var MW = (function () {
   var EDGE_MARGIN = 2;   // mm kept clear of each end of travel, beyond the pull-off
+  var ARRIVED = 0.5;     // mm from the target that still counts as having reached it
   var FEED_FLOOR = 1000; // lowest start feed offered, unless the machine is slower than that
 
   function settingValue(map, id) {
@@ -949,6 +968,10 @@ var MW = (function () {
       if (!(homing & 1)) problems.push('homing is turned off in the firmware ($22)');
       if (!(homing & 8)) problems.push('"Set machine origin to 0" is off in the firmware\'s homing settings ($22); it must be on to find the center safely');
     }
+    // Homing passes ($44 to $49, a mask of axes each): X, Y and Z must all be in one of them.
+    var homed = 0, passes = false;
+    for (var id = 44; id <= 49; id++) { var axes = mask(map, String(id)); if (axes !== null) { passes = true; homed |= axes; } }
+    if (passes && (homed & 7) !== 7) problems.push('homing does not include ' + ['X', 'Y', 'Z'].filter(function (a, i) { return !(homed & (1 << i)); }).join(' and ') + ' ($44 to $49)');
     return {
       loaded: !!map,
       motionOk: problems.length === 0,
@@ -961,7 +984,8 @@ var MW = (function () {
       xyRate: xyRate,
       rpmMin: rpmMin,
       rpmMax: rpmMax,
-      laserMode: mode === 1
+      laserMode: mode === 1,
+      inches: mask(map, '13') === 1 // positions may be reported in inches
     };
   }
 
@@ -978,7 +1002,7 @@ var MW = (function () {
     if (cfg.limits) {
       b.xMax = Math.max(20, Math.floor((cfg.limits.x - 2 * keep) / 10) * 10);
       b.yMax = Math.max(20, Math.floor((cfg.limits.y - 2 * keep) / 10) * 10);
-      b.zMax = Math.max(5, Math.floor((cfg.limits.z - cfg.pulloff - EDGE_MARGIN) / 5) * 5);
+      b.zMax = Math.max(5, Math.floor((cfg.limits.z - cfg.pulloff - keep) / 5) * 5);
     }
     return b;
   }
@@ -1018,7 +1042,7 @@ var MW = (function () {
     var keep = Math.max(p, EDGE_MARGIN);
     var halfX = clamp(opts.xDistance / 2, 0, L.x / 2 - keep);
     var halfY = clamp(opts.yDistance / 2, 0, L.y / 2 - keep);
-    var depth = opts.zEnabled ? clamp(opts.zDistance, 0, L.z - p - EDGE_MARGIN) : 0;
+    var depth = opts.zEnabled ? clamp(opts.zDistance, 0, Math.max(0, L.z - p - keep)) : 0;
     function at(ux, uy, uz) { return { x: s.x * ux, y: s.y * uy, z: s.z * uz }; }
     var cx = L.x / 2, cy = L.y / 2, top = p, bottom = p + depth;
     return {
@@ -1049,11 +1073,6 @@ var MW = (function () {
     if (rates.z) minutes = Math.max(minutes, dz / rates.z);
     return Math.round(minutes * 60000);
   }
-  // After this long something is wrong (half as long again, plus 8 s).
-  function moveTimeoutMs(from, to, feed, rates, withZ) {
-    return Math.round(moveDurationMs(from, to, feed, rates, withZ) * 1.5 + 8000);
-  }
-
   // The target itself if it can be reached in about maxMs, else a point on
   // the way there that can.
   function stepToward(from, to, feed, rates, withZ, maxMs) {
@@ -1067,24 +1086,60 @@ var MW = (function () {
     return Math.round(from + (to - from) * clamp(fraction, 0, 1));
   }
 
+  // "Hold:0", "Door:1" and "Alarm:10" carry a detail after the colon.
+  function statusKind(state) {
+    var ms = state && state.machineState;
+    return String((ms && ms.status) || '').split(':')[0].toLowerCase();
+  }
+  function jobBusy(state) {
+    var job = state && state.jobLoaded;
+    return !!job && (job.status === 'running' || job.status === 'paused');
+  }
+  // ncSender gives the machine position as "x,y,z"; null when it is not there.
+  function machinePos(state) {
+    var m = state && state.machineState && state.machineState.MPos;
+    var v = typeof m === 'string' ? m.split(',').map(parseFloat) : [];
+    return v.length >= 3 && isFinite(v[0]) && isFinite(v[1]) && isFinite(v[2]) ? { x: v[0], y: v[1], z: v[2] } : null;
+  }
+  // Is the machine at the target? null when its position is not known.
+  function isAt(pos, target, withZ, inches) {
+    if (!pos) return null;
+    function near(k) {
+      return Math.abs(pos.x * k - target.x) < ARRIVED && Math.abs(pos.y * k - target.y) < ARRIVED && (!withZ || Math.abs(pos.z * k - target.z) < ARRIVED);
+    }
+    return near(1) || (!!inches && near(25.4));
+  }
+
+  // ncSender answers 200 also when a command failed or was refused (for example during a feed hold).
+  // Returns null when the command went through, else the reason.
+  function commandFailure(result) {
+    if (!result || typeof result !== 'object') return 'no answer from ncSender';
+    var e = result.error;
+    if (e) return String((e && e.message) || (typeof e === 'string' ? e : '') || result.errorMessage || 'unknown error');
+    if (result.success === false || /^(error|skipped|blocked|cancelled|flushed)$/i.test(String(result.status || ''))) {
+      return String(result.errorMessage || result.reason || (result.status === 'flushed' ? 'the controller was reset' : 'ncSender refused it'));
+    }
+    return null;
+  }
+
   // Why the warmup must not start now, or null when it may.
   function startBlocker(state, wantMotion) {
     if (!state || typeof state !== 'object') return 'Could not read the machine state from ncSender.';
-    var job = state.jobLoaded;
-    if (job && (job.status === 'running' || job.status === 'paused')) return 'A job is running or paused. Finish or stop it first.';
-    var ms = state.machineState || {};
-    var status = String(ms.status || '');
-    if (!status) return 'The machine is not connected.';
-    if (status === 'Idle') return null;
-    if (status === 'Alarm' && wantMotion) return null; // homing ($H) clears it
-    if (status === 'Alarm') return 'The machine is in alarm. Home or unlock it first.';
+    if (jobBusy(state)) return 'A job is running or paused. Finish or stop it first.';
+    var ms = state.machineState || {}, status = String(ms.status || ''), kind = statusKind(state);
+    if (!status || ms.connected === false) return 'The machine is not connected.';
+    if (ms.isToolChanging) return 'A tool change is running. Finish it first.';
+    if (kind === 'idle') return null;
+    if (kind === 'alarm' && wantMotion) return null; // homing ($H) clears it
+    if (kind === 'alarm') return 'The machine is in alarm. Home or unlock it first.';
     return 'The machine is busy (' + status + '). Wait until it is Idle.';
   }
 
   return {
     parseFirmware: parseFirmware, bounds: bounds, normalizeSettings: normalizeSettings,
-    planPath: planPath, moveCommand: moveCommand, moveDurationMs: moveDurationMs, moveTimeoutMs: moveTimeoutMs,
-    ramp: ramp, stepToward: stepToward, startBlocker: startBlocker, clamp: clamp, settingValue: settingValue
+    planPath: planPath, moveCommand: moveCommand, moveDurationMs: moveDurationMs,
+    ramp: ramp, stepToward: stepToward, startBlocker: startBlocker, statusKind: statusKind, jobBusy: jobBusy,
+    machinePos: machinePos, isAt: isAt, commandFailure: commandFailure, clamp: clamp, settingValue: settingValue
   };
 })();
 /* MW-CORE-END */
@@ -1096,6 +1151,9 @@ var MW = (function () {
   var UPDATE_INTERVAL_MS = 5000; // how often a new spindle speed is sent
   var TICK_INTERVAL_MS = 1000;   // how often the countdown refreshes
   var SEGMENT_MS = 5000;         // long legs are split into moves of about this long, so the feed ramps smoothly and Stop answers quickly
+  var LOST_MS = 10000;           // this long without ncSender, or with this window asleep, ends the warmup
+  var STALLED_MS = 60000;        // "running" this long without moving: something is wrong
+  var HOMING_MS = 600000;        // homing never takes this long
   var clamp = MW.clamp;
 
   function $(id) { return document.getElementById(id); }
@@ -1115,7 +1173,10 @@ var MW = (function () {
   var completeOverlay = $('sw-complete-overlay'), completeSummaryEl = $('sw-complete-summary'), completeOkBtn = $('sw-complete-ok-btn');
   var spinEl = $('sw-spin'), mapPath = $('sw-map-path'), mapDot = $('sw-map-dot'), mapCenter = $('sw-map-center'), mapEnv = $('sw-map-env');
 
-  function showError(message) { errorEl.textContent = message; errorEl.style.display = 'block'; }
+  function showError(message) {
+    errorEl.textContent = message; errorEl.style.display = 'block';
+    errorEl.scrollIntoView({ block: 'nearest' });
+  }
   function clearError() { errorEl.style.display = 'none'; }
 
   // ---- Firmware / settings state ----
@@ -1123,24 +1184,25 @@ var MW = (function () {
   var limitsBounds = null;  // MW.bounds()
   var spindleAllowed = false;
   var motionConfigReady = false;
+  var kept = {};            // saved choices of boxes and sliders that are locked now (laser mode, unreadable firmware)
 
   // ---- ncSender API ----
   var warmupActive = false;
-  function sendGcode(command, options) {
-    options = options || {};
-    return fetch(API_BASE + '/api/send-command', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ command: command, meta: { sourceId: 'plugin', plugin: PLUGIN_ID } })
-    }).then(function (r) { return r.json(); }).then(function (result) {
-      if (result && (result.error || result.success === false)) {
-        var msg = (result.error && result.error.message) || result.error || 'Unknown error';
-        throw new Error('Command "' + command + '" failed: ' + msg);
-      }
-      return true;
-    }).catch(function (error) {
-      console.error('[MachineWarmup] Failed to send command', command, error);
-      if (!options.silent) abortWarmupDueToError(error.message || 'Failed to send command');
+  function post(path, body) {
+    return fetch(API_BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  }
+  // Resolves to null when the controller took the command, else to the reason it did not.
+  function trySend(command) {
+    return post('/api/send-command', { command: command, meta: { sourceId: 'plugin', plugin: PLUGIN_ID } })
+      .then(function (r) { return r.json(); }).then(MW.commandFailure)
+      .catch(function (e) { return (e && e.message) || 'ncSender did not answer'; });
+  }
+  // As above, but a failure ends the warmup. Resolves to true or false.
+  function sendGcode(command) {
+    return trySend(command).then(function (why) {
+      if (why === null) return true;
+      console.warn('[MachineWarmup] ' + command + ' failed: ' + why);
+      abortWarmup('Command "' + command + '" failed: ' + why);
       return false;
     });
   }
@@ -1153,23 +1215,48 @@ var MW = (function () {
 
   function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
 
-  // Waits for a move to finish. Needs to see the machine leave Idle once (or
-  // enough time to pass for a very short move), so a stale Idle from before the
-  // move started is not taken as done. Time in Hold or Door does not count.
-  function waitForMotionComplete(maxWaitMs) {
-    var deadline = Date.now() + (maxWaitMs || 15000);
-    var started = Date.now();
-    var sawRun = false;
+  // What ends the warmup, whichever part of it looks at the state first. null when all is well.
+  // JOB: another screen started a job; the spindle and the machine belong to that job from then on.
+  var JOB = 'A job was started, so the warmup ended. The spindle and the machine were left to the job.';
+  var ASLEEP = 'This window was asleep or out of reach of ncSender, so the warmup was stopped. Keep it open and the screen on while the warmup runs.';
+  function stateProblem(state) {
+    if (MW.jobBusy(state)) return JOB;
+    if (state && state.machineState && state.machineState.connected === false) return 'The machine is no longer connected. The warmup was stopped.';
+    if (MW.statusKind(state) === 'alarm') return 'The machine went into alarm. The warmup was stopped.';
+    return null;
+  }
+
+  // Waits for homing (no target) or a move to finish. Idle alone is not enough: after a feed hold
+  // and a reset the machine is Idle too, somewhere on the way. So it must have reached the target.
+  // There is no time limit while it moves: a feed override or a long homing can make it slow.
+  function waitForMotion(target, withZ) {
+    var started = Date.now(), sawMove = false, idleSince = 0, moving = { at: started, pos: null }, heard = started;
     function poll() {
-      if (Date.now() > deadline) return Promise.resolve(false);
       return sleep(200).then(function () { return getJson('/api/server-state'); }).then(function (state) {
-        var status = state && state.machineState && state.machineState.status;
-        if (status === 'Alarm') throw new Error('The machine went into alarm');
-        if (status === 'Idle' && (sawRun || Date.now() - started > 800)) return true;
-        if (status && status !== 'Idle') sawRun = true;
-        if (status === 'Hold' || status === 'Door') deadline += 200;
+        var now = Date.now(), kind = MW.statusKind(state), pos = MW.machinePos(state), problem = stateProblem(state);
+        var slept = now - heard > LOST_MS;
+        heard = now;
+        if (problem) throw { stop: problem };
+        if (slept) throw { stop: ASLEEP };
+        if (kind === 'idle') {
+          var there = target ? MW.isAt(pos, target, withZ, fw.inches) : null;
+          if (there || (there === null && (sawMove || now - started > 800))) return pos;
+          if (there === false) {
+            // The first reports after the command can still be from before the move.
+            if (!idleSince) idleSince = now;
+            if (now - idleSince > (sawMove ? 1000 : 3000)) throw { stop: 'The machine stopped before the end of its move, for example after a reset. The warmup was stopped.' };
+          }
+          return poll();
+        }
+        sawMove = true; idleSince = 0;
+        if (kind !== 'run' || !pos || MW.isAt(moving.pos, pos, true) !== true) moving = { at: now, pos: pos };
+        if (now - moving.at > STALLED_MS) throw { stop: 'The machine did not finish a move. The warmup was stopped.' };
+        if (!target && now - started > HOMING_MS) throw { stop: 'Homing did not finish. The warmup was stopped.' };
         return poll();
-      }, function () { return poll(); });
+      }, function () {
+        if (Date.now() - heard > LOST_MS) throw { stop: 'ncSender could not be reached. The warmup was stopped.' };
+        return poll();
+      });
     }
     return poll();
   }
@@ -1195,6 +1282,8 @@ var MW = (function () {
     fw = cfg;
     var b = limitsBounds = MW.bounds(cfg);
     var s = MW.normalizeSettings(saved, b);
+    kept = { spindleEnabled: s.spindleEnabled, motionEnabled: s.motionEnabled };
+    ['xDistance', 'yDistance', 'zDistance'].forEach(function (k) { if (saved && isFinite(parseFloat(saved[k]))) kept[k] = parseFloat(saved[k]); });
 
     setRange(minRpmSlider, b.rpmMin, b.rpmMax, 1);
     setRange(maxRpmSlider, b.rpmMin, b.rpmMax, 1);
@@ -1268,6 +1357,8 @@ var MW = (function () {
       if (z < a) {
         if (document.activeElement === minEl) { a = z; minEl.value = a; } else { z = a; maxEl.value = z; }
       }
+      // Handles on the same spot: the one that still has room to move must be on top.
+      minEl.style.zIndex = a - lo > (hi - lo) / 2 ? 2 : 1; maxEl.style.zIndex = a - lo > (hi - lo) / 2 ? 1 : 2;
       var pa = hi > lo ? (a - lo) / (hi - lo) * 100 : 0, pz = hi > lo ? (z - lo) / (hi - lo) * 100 : 0;
       fillEl.style.left = pa + '%';
       fillEl.style.width = (pz - pa) + '%';
@@ -1311,13 +1402,12 @@ var MW = (function () {
     enableSpindleEl.disabled = disabled || !spindleAllowed;
     enableMotionEl.disabled = disabled || !motionConfigReady;
     startBtn.disabled = disabled || !fw || motionBusy;
-    startBtn.textContent = motionBusy && !disabled ? 'Returning to center\u2026' : 'Start Warmup';
+    startBtn.textContent = motionBusy && !disabled ? (homing ? 'Finishing homing\u2026' : 'Returning to center\u2026') : 'Start Warmup';
   }
 
   function toggleRunningUi(isRunning) {
     focusOverlay.classList.toggle('visible', isRunning);
     startBtn.style.display = isRunning ? 'none' : 'inline-block';
-    closeBtn.style.display = isRunning ? 'none' : 'inline-block';
     setControlsDisabled(isRunning);
     if (!isRunning) setSpin(0);
   }
@@ -1373,18 +1463,64 @@ var MW = (function () {
   var motionBusy = false; // a motion sequence is still running (also while returning to center after Stop)
   var durationTimerFinished = false, motionFinished = false, manualStopTriggered = false, motionStopRequested = false;
 
-  function stopSpindle() { return sendGcode('M5', { silent: true }); }
+  var homing = false;       // $H has been sent and has not finished
+  var stayPut = false;      // ended by a problem: no move back to center
+  var spindleOn = false;    // an M3 was sent and no M5 has been accepted since
+  var spindleSeen = false;  // ncSender has reported the spindle running in this warmup
+  var spindleGone = 0;      // reports in a row that it no longer runs
+  var runId = '';           // names this warmup to the watchdog in commands.js
+  var lastTickAt = 0, lastHeardAt = 0, checking = false;
 
-  function abortWarmupDueToError(message) {
-    if (!warmupActive) { showError(message || 'Machine warmup failed'); return; }
+  // ---- Stopping the spindle: until it is confirmed ----
+  function tellWatchdog(action) {
+    return post('/api/plugins/' + PLUGIN_ID + '/request', { action: action, run: runId }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+  function spindleWarning(text) {
+    ['sw-spindle-warn', 'sw-focus-warn'].forEach(function (id) { $(id).hidden = !text; $(id).textContent = text || ''; });
+    if (text && !warmupActive) $('sw-spindle-warn').scrollIntoView({ block: 'center' });
+  }
+  function spindleIsOff() { spindleOn = false; setSpin(0); spindleWarning(null); tellWatchdog('end'); }
+  var spindleStop = null; // the stop in progress
+  function stopSpindle() {
+    if (!spindleOn) return Promise.resolve();
+    if (spindleStop) return spindleStop;
+    var told = false;
+    function attempt() {
+      if (!spindleOn) return Promise.resolve(); // a job has taken it over
+      return trySend('M5').then(function (why) {
+        if (why === null || !spindleOn) return;
+        // The watchdog keeps trying too, also when this window closes.
+        if (!told) { told = true; tellWatchdog('stop'); }
+        return getJson('/api/server-state').catch(function () { return null; }).then(function (state) {
+          if (MW.jobBusy(state)) { spindleOn = false; return; }
+          // An alarm refuses M5, but has switched the spindle off itself.
+          if (state && state.machineState && state.machineState.spindleActive === false) return;
+          spindleWarning('The spindle may still be running: M5 was not accepted (' + why + '). Trying again. If it does not stop, use the emergency stop.');
+          return sleep(2000).then(attempt);
+        });
+      });
+    }
+    spindleStop = attempt().then(function () { spindleStop = null; spindleIsOff(); });
+    return spindleStop;
+  }
+
+  // Ends the warmup because of a problem: spindle off, and the machine stays where it is.
+  function abortWarmup(message) {
+    if (!warmupActive) {
+      if (motionBusy) { stayPut = true; motionStopRequested = true; } // on its way back to center after Stop
+      showError(message);
+      return;
+    }
     warmupActive = false;
     manualStopTriggered = true;
     motionStopRequested = true;
+    stayPut = true;
     if (warmupTimer) { clearInterval(warmupTimer); warmupTimer = null; }
-    if (spindleEnabled) stopSpindle(); // never leave the spindle running after an error
+    if (message === JOB) spindleIsOff(); // an M5 now would stop the spindle under the cut
+    else stopSpindle();
     toggleRunningUi(false);
     setMotionPhase(null);
-    showError(message || 'Machine warmup failed');
+    showError(message);
   }
 
   function setMotionPhase(text) {
@@ -1432,24 +1568,63 @@ var MW = (function () {
     remainingEl.textContent = formatTime(warmupDurationMs - elapsed) + ' remaining';
     if (f >= 1) {
       clearInterval(warmupTimer); warmupTimer = null;
-      if (spindleEnabled) { sendGcode('M5'); setSpin(0); currentRpmEl.textContent = 'stopped'; }
-      durationTimerFinished = true;
-      maybeShowCompletion();
+      if (spindleEnabled) currentRpmEl.textContent = 'stopping';
+      stopSpindle().then(function () {
+        if (spindleEnabled) currentRpmEl.textContent = 'stopped';
+        durationTimerFinished = true;
+        maybeShowCompletion();
+      });
       return;
     }
+    // Timers stand still while a tablet or laptop sleeps. The watchdog has stopped the spindle by then.
+    var slept = Date.now() - lastTickAt > LOST_MS;
+    lastTickAt = Date.now();
+    if (slept) { abortWarmup(ASLEEP); return; }
+    if (spindleOn) tellWatchdog('beat').then(function (r) {
+      if (r && r.stopped && warmupActive && spindleOn) abortWarmup('ncSender lost touch with this window, so the spindle was stopped and the warmup ended.');
+    });
     if (spindleEnabled) {
       var rpm = MW.ramp(f, run.minRpm, run.maxRpm);
       currentRpmEl.textContent = rpm + ' RPM';
       setSpin(rpm);
-      if (Date.now() - lastSpindleSentAt >= UPDATE_INTERVAL_MS) { sendGcode('M3 S' + rpm); lastSpindleSentAt = Date.now(); }
+      checkThenSpin(rpm);
     }
+  }
+
+  // Looks at the machine before every new speed, so the spindle is never started again after a
+  // reset, in an alarm, or under a job that was started from another screen.
+  function checkThenSpin(rpm) {
+    if (checking) return;
+    checking = true;
+    getJson('/api/server-state').then(function (state) {
+      if (!warmupActive || !spindleOn || spindleStop) return;
+      lastHeardAt = Date.now();
+      var problem = stateProblem(state), kind = MW.statusKind(state), active = state.machineState && state.machineState.spindleActive;
+      if (problem) { abortWarmup(problem); return; }
+      if (kind === 'hold' || kind === 'door') { spindleGone = 0; return; } // a new speed would be refused
+      if (active === true) { spindleSeen = true; spindleGone = 0; }
+      if (active === false && spindleSeen && ++spindleGone >= 2) {
+        abortWarmup('The spindle was stopped from outside the warmup, for example by a reset. The warmup was stopped.');
+        return;
+      }
+      if (spindleGone || Date.now() - lastSpindleSentAt < UPDATE_INTERVAL_MS) return;
+      lastSpindleSentAt = Date.now();
+      return trySend('M3 S' + rpm).then(function (why) {
+        // A hold that began just now: the next speed goes out after it.
+        if (why !== null && !/hold/i.test(why)) abortWarmup('Command "M3 S' + rpm + '" failed: ' + why);
+      });
+    }, function () {
+      if (warmupActive && Date.now() - lastHeardAt > LOST_MS) abortWarmup('ncSender could not be reached. The warmup was stopped.');
+    }).then(function () { checking = false; });
   }
 
   function beginTimedPortion() {
     warmupStartTime = Date.now();
+    lastTickAt = lastHeardAt = warmupStartTime;
     if (spindleEnabled) {
-      sendGcode('M3 S' + run.minRpm);
+      spindleOn = true; spindleSeen = false; spindleGone = 0;
       lastSpindleSentAt = Date.now();
+      sendGcode('M3 S' + run.minRpm);
     }
     warmupTimer = setInterval(tick, TICK_INTERVAL_MS);
     tick();
@@ -1462,11 +1637,8 @@ var MW = (function () {
     if (mapScale) animateDot(from, to, MW.moveDurationMs(from, to, feed, fw.rates, withZ));
     return sendGcode(MW.moveCommand(to, feed, withZ)).then(function (ok) {
       if (!ok) throw new Error('stopped');
-      return waitForMotionComplete(MW.moveTimeoutMs(from, to, feed, fw.rates, withZ));
-    }).then(function (done) {
-      if (!done) throw new Error('The machine did not finish a move in time. The warmup was stopped.');
-      position = to;
-    });
+      return waitForMotion(to, withZ);
+    }).then(function () { position = to; });
   }
 
   function runMotionSequence() {
@@ -1475,17 +1647,28 @@ var MW = (function () {
     position = null;
     motionBusy = true;
     setMotionPhase('Homing all axes...');
-    return sendGcode('$H').then(function (ok) {
+    homing = true;
+    // In laser mode a G1 move burns with a beam that is already on (for focusing), so switch it off
+    // first. An alarm refuses this M5; the one after homing must be accepted.
+    return (fw.laserMode ? trySend('M5') : Promise.resolve()).then(function () {
+      if (motionStopRequested) throw new Error('stopped');
+      return sendGcode('$H');
+    }).then(function (ok) {
       if (!ok) throw new Error('stopped');
-      return waitForMotionComplete(120000);
-    }).then(function (done) {
-      if (!done) throw new Error('Homing did not finish in time. The warmup was stopped.');
+      return waitForMotion(null, false);
+    }).then(function () {
+      homing = false;
       if (motionStopRequested) throw new Error('stopped');
       // After homing the machine sits at the pull-off: that is the plan's top Z.
       position = { x: fw.signs.x * fw.pulloff, y: fw.signs.y * fw.pulloff, z: plan.center.z };
-      return sendGcode('G90');
+      return fw.laserMode ? sendGcode('M5') : true;
     }).then(function (ok) {
       if (!ok) throw new Error('stopped');
+      // Every number below is in mm. An inch program that ran before can have left G20 on.
+      return sendGcode('G21 G90 G94');
+    }).then(function (ok) {
+      if (!ok) throw new Error('stopped');
+      if (motionStopRequested) throw new Error('stopped');
       setMotionPhase('Moving to center...');
       return move(plan.center, fw.seekRate || run.feedStart, false);
     }).then(function () {
@@ -1507,17 +1690,19 @@ var MW = (function () {
       }
       return next();
     }).then(function () {
-      if (position !== plan.center) {
+      if (position !== plan.center && !stayPut) {
         setMotionPhase('Returning to center...');
         return move(plan.center, run.feedStart, zMotionEnabled);
       }
     }).catch(function (error) {
-      if (error && error.message !== 'stopped') {
+      if (error && error.stop) abortWarmup(error.stop);
+      else if (error && error.message !== 'stopped') {
         console.error('[MachineWarmup] Motion error', error);
-        abortWarmupDueToError(error.message || 'Motion warmup failed');
+        abortWarmup(error.message || 'Motion warmup failed');
       }
     }).then(function () {
       dotAnim = null;
+      homing = false;
       motionBusy = false;
       setMotionPhase(null);
       motionFinished = true;
@@ -1550,6 +1735,7 @@ var MW = (function () {
     }
 
     if (motionBusy) return;
+    if (spindleOn) { showError('The spindle of the last warmup has not been stopped yet.'); return; }
     startBtn.disabled = true;
     getJson('/api/server-state').then(function (s) { return s; }, function () { return null; }).then(function (state) {
       var why = MW.startBlocker(state, motionEnabled);
@@ -1574,6 +1760,8 @@ var MW = (function () {
     }
     manualStopTriggered = false;
     motionStopRequested = false;
+    stayPut = false;
+    runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     durationTimerFinished = false;
     motionFinished = !motionEnabled;
     warmupStartTime = null;
@@ -1602,7 +1790,7 @@ var MW = (function () {
     motionStopRequested = true;
     warmupActive = false;
     if (warmupTimer) { clearInterval(warmupTimer); warmupTimer = null; }
-    if (spindleEnabled) stopSpindle();
+    stopSpindle();
     toggleRunningUi(false);
     // runMotionSequence() sees motionStopRequested, lets the current move
     // finish, returns to center and then ends without the completion popup.
@@ -1610,17 +1798,25 @@ var MW = (function () {
 
   startBtn.addEventListener('click', startWarmup);
   stopBtn.addEventListener('click', stopWarmup);
-  closeBtn.addEventListener('click', function () { window.postMessage({ type: 'close-plugin-dialog' }, '*'); });
+  // Closing during a warmup is the same as Stop.
+  function closeWindow() {
+    if (warmupActive) stopWarmup();
+    window.postMessage({ type: 'close-plugin-dialog' }, '*');
+  }
+  closeBtn.addEventListener('click', closeWindow);
+  Array.prototype.forEach.call(document.querySelectorAll('.sw-overlay-close'), function (b) { b.addEventListener('click', closeWindow); });
 
-  // If the window is closed mid-run, at least stop the spindle. sendBeacon
-  // still goes out while the page is going away; fetch may not.
+  // If the page goes away mid-run, stop the spindle: here with a beacon, which still goes out, and
+  // through the watchdog in commands.js, which makes sure. The machine finishes its current move and stays there.
+  function beacon(path, data) {
+    var body = JSON.stringify(data);
+    try { if (navigator.sendBeacon && navigator.sendBeacon(API_BASE + path, new Blob([body], { type: 'application/json' }))) return; } catch (e) { /* fall through */ }
+    fetch(API_BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
+  }
   function emergencySpindleStop() {
-    if (!warmupActive || !spindleEnabled) return;
-    var body = JSON.stringify({ command: 'M5', meta: { sourceId: 'plugin', plugin: PLUGIN_ID } });
-    try {
-      if (navigator.sendBeacon && navigator.sendBeacon(API_BASE + '/api/send-command', new Blob([body], { type: 'application/json' }))) return;
-    } catch (e) { /* fall through */ }
-    fetch(API_BASE + '/api/send-command', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
+    if (!spindleOn) return;
+    beacon('/api/send-command', { command: 'M5', meta: { sourceId: 'plugin', plugin: PLUGIN_ID } });
+    beacon('/api/plugins/' + PLUGIN_ID + '/request', { action: 'stop', run: runId });
   }
   window.addEventListener('pagehide', emergencySpindleStop);
   window.addEventListener('beforeunload', emergencySpindleStop);
@@ -1640,8 +1836,8 @@ var MW = (function () {
 
   function saveSettings() {
     var s = {
-      spindleEnabled: enableSpindleEl.checked,
-      motionEnabled: enableMotionEl.checked,
+      spindleEnabled: spindleAllowed ? enableSpindleEl.checked : kept.spindleEnabled,
+      motionEnabled: motionConfigReady ? enableMotionEl.checked : kept.motionEnabled,
       zMotionEnabled: enableZMotionEl.checked,
       durationMinutes: clamp(parseInt(durationSlider.value, 10) || 1, 1, 30),
       minRpm: Math.round(parseFloat(minRpmSlider.value)),
@@ -1653,6 +1849,8 @@ var MW = (function () {
       s.xDistance = parseFloat(xDistanceSlider.value);
       s.yDistance = parseFloat(yDistanceSlider.value);
       s.zDistance = parseFloat(zDistanceSlider.value);
+    } else {
+      ['xDistance', 'yDistance', 'zDistance'].forEach(function (k) { if (kept[k] !== undefined) s[k] = kept[k]; });
     }
     fetch(API_BASE + '/api/plugins/' + PLUGIN_ID + '/settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s)
@@ -1706,7 +1904,7 @@ var MW = (function () {
     $('sw-upd-go').addEventListener('click', function () {
       if (u.state === 'done') { closeBtn.click(); return; }
       if (u.state === 'busy' || u.asking || !u.info || !u.info.hasUpdate) return;
-      if (warmupActive || motionBusy) { fail('The warmup is running. Update the plugin when it has finished.'); return; }
+      if (warmupActive || motionBusy || spindleOn) { fail('The warmup is running. Update the plugin when it has finished.'); return; }
       u.asking = true;
       getJson('/api/server-state').then(function (s) { return s; }, function () { return null; }).then(function (s) {
         u.asking = false;

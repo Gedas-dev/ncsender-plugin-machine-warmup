@@ -20,10 +20,10 @@ DEFAULT_FW = {'22': '11', '23': '0', '25': '2500', '27': '1.5', '30': '24000', '
               '110': '8000', '111': '6000', '112': '2000', '130': '800', '131': '600', '132': '120'}
 
 THEME = """
-:root { --color-surface:#1f2430; --color-surface-muted:#262c3a; --color-border:#3a4254;
-  --color-text-primary:#e6e9ef; --color-text-secondary:#9aa3b5; --color-accent:#4a90e2;
-  --color-accent-hover:#3a7bc8; --color-success:#43a047; --color-danger:#e53935; }
-html,body { margin:0; height:100%; background:#12151c; font-family:-apple-system,'Segoe UI',sans-serif; }
+:root { --color-surface:#1c222d; --color-surface-muted:#222a37; --color-border:#3a4254;
+  --color-text-primary:#e6e9ef; --color-text-secondary:#9aa3b5; --color-accent:#4090f7;
+  --color-accent-hover:#2f7de0; --color-success:#43a047; --color-danger:#e53935; }
+html,body { margin:0; height:100%; background:#090b0f; font-family:-apple-system,'Segoe UI',sans-serif; }
 .app-bar { height:44px; background:#181c25; border-bottom:1px solid #2b3140; color:#9aa3b5; display:flex; align-items:center; padding:0 16px; font-size:14px; }
 .app-bar b { color:#e6e9ef; margin-right:18px; }
 .backdrop { position:fixed; inset:44px 0 0 0; background:rgba(0,0,0,.45); display:flex; align-items:flex-start; justify-content:center; overflow:auto; }
@@ -59,6 +59,17 @@ class Machine:
         self.update_calls = 0
         self.update_checks = 0
         self.update_fails = False
+        self.connected = True
+        self.units = 'G21'
+        self.frm = dict(self.pos)   # where the current move started
+        self.move_at = 0.0
+        self.override = 1.0         # feed override
+        self.homing_s = 8.0
+        self.held = False
+        self.refuse = {}            # command prefix -> reason: ncSender answers "skipped"
+        self.offline = False        # the window cannot reach ncSender
+        self.requests = []          # what the window told commands.js
+        self.stopped_by_watchdog = False
 
     # -- helpers --
     def lim(self):
@@ -77,40 +88,77 @@ class Machine:
                 ok = False
         return ok
 
+    def now_pos(self):
+        now = time.time()
+        if now >= self.busy_until or self.busy_until <= self.move_at:
+            return dict(self.pos)
+        f = (now - self.move_at) / (self.busy_until - self.move_at)
+        return {a: self.frm[a] + (self.pos[a] - self.frm[a]) * f for a in 'xyz'}
+
+    def hold(self):
+        with self.lock:
+            self.pos = self.now_pos()
+            self.busy_until = 0.0
+            self.held = True
+
+    def user_reset(self):
+        # A reset out of a finished hold: Idle where it stands, spindle off, no alarm.
+        with self.lock:
+            self.held = False
+            self.spindle = 0
+            self.units = 'G21'
+            self.log.append((time.time(), '<reset>'))
+
     def state(self):
         with self.lock:
             now = time.time()
             if self.alarm:
-                st = 'Alarm'
+                st = 'Alarm:1'
+            elif self.held:
+                st = 'Hold:0'
             elif now < self.homing_until:
                 st = 'Home'
             elif now < self.busy_until:
                 st = 'Run'
             else:
                 st = 'Idle'
-            return {'machineState': {'status': st, 'mpos': dict(self.pos)},
+            return {'machineState': {'status': st, 'connected': self.connected, 'spindleActive': self.spindle > 0,
+                                     'MPos': '%(x).3f,%(y).3f,%(z).3f' % self.now_pos()},
                     'jobLoaded': {'status': self.job} if self.job else None}
 
     def command(self, cmd):
         with self.lock:
+            for prefix, why in self.refuse.items():
+                if cmd.startswith(prefix):
+                    self.log.append((time.time(), cmd + ' (refused)'))
+                    return {'status': 'skipped', 'reason': why}
+            if self.held:
+                self.log.append((time.time(), cmd + ' (refused)'))
+                return {'status': 'skipped', 'reason': 'Command cancelled: not allowed during HOLD'}
             self.log.append((time.time(), cmd))
             if self.alarm and cmd != '$H':
-                return {'success': False, 'error': {'message': 'error:9 G-code locked out during alarm'}}
+                return {'status': 'error', 'error': {'message': 'error:9 G-code locked out during alarm'}}
             for line in cmd.split('\n'):
                 self._line(line.strip())
-            return {'success': True}
+            return {'status': 'success'}
 
     def _line(self, line):
         now = time.time()
         if line == '$H':
             self.alarm = False
             _, (sx, sy, sz), p = self.lim()
-            self.homing_until = max(now, self.busy_until) + 8.0 / self.K
+            self.homing_until = max(now, self.busy_until) + self.homing_s / self.K
             self.busy_until = self.homing_until
             self.pos = {'x': sx * p, 'y': sy * p, 'z': sz * p}
+            self.frm = dict(self.pos)
             return
-        if line in ('G90', 'G91'):
-            self.modal = line
+        words = line.split()
+        if words and all(w in ('G20', 'G21', 'G90', 'G91', 'G94') for w in words):
+            for w in words:
+                if w in ('G90', 'G91'):
+                    self.modal = w
+                if w in ('G20', 'G21'):
+                    self.units = w
             return
         m = re.match(r'^M3\s*S(\d+)', line)
         if m:
@@ -121,6 +169,8 @@ class Machine:
             return
         if 'G1' in line or 'G0' in line:
             words = dict((k, float(v)) for k, v in re.findall(r'([XYZF])(-?[\d.]+)', line))
+            if self.units == 'G20':
+                words = {k: v * 25.4 for k, v in words.items()}
             absolute = 'G53' in line or self.modal == 'G90'
             if not absolute:
                 self.relative_moves += 1
@@ -131,10 +181,13 @@ class Machine:
             if not self.inside(target):
                 self.crashes.append((line, target))
                 self.alarm = True   # hard limit
+                self.spindle = 0
                 return
             d = math.dist((self.pos['x'], self.pos['y'], self.pos['z']), (target['x'], target['y'], target['z']))
             feed = words.get('F', 1000)
-            self.busy_until = max(now, self.busy_until) + (d / feed * 60.0) / self.K
+            self.frm = dict(self.pos)
+            self.move_at = max(now, self.busy_until)
+            self.busy_until = self.move_at + (d / feed * 60.0) / self.K / self.override
             self.pos = target
 
     def sent(self):
@@ -162,6 +215,9 @@ def make_server(machine, port=0):
 
         def do_GET(self):
             p = self.path.split('?')[0]
+            if machine.offline:
+                self.close_connection = True
+                return
             if p == '/':
                 body = page.encode()
                 self.send_response(200)
@@ -189,7 +245,13 @@ def make_server(machine, port=0):
         def do_POST(self):
             n = int(self.headers.get('Content-Length', 0))
             data = json.loads(self.rfile.read(n) or b'{}')
-            if self.path == '/api/send-command':
+            if machine.offline:
+                self.close_connection = True
+                return
+            if self.path.startswith('/api/plugins/') and self.path.endswith('/request'):
+                machine.requests.append(data)
+                self.send_json({'ok': True, 'stopped': machine.stopped_by_watchdog or data.get('action') != 'beat'})
+            elif self.path == '/api/send-command':
                 self.send_json(machine.command(data.get('command', '')))
             elif self.path.startswith('/api/plugins/') and self.path.endswith('/update'):
                 machine.update_calls += 1
