@@ -411,4 +411,11 @@ test('files: the icon at the top of the repository is the plugin icon (the regis
   assert(fs.readFileSync(top).equals(fs.readFileSync(path.join(ROOT, 'plugin', MANIFEST.icon))), 'same picture as plugin/' + MANIFEST.icon);
 });
 
+test('release: a push never replaces the files of a version that is already published', () => {
+  const w = require('fs').readFileSync(require('path').join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+  const step = w.slice(w.indexOf('- name: Create or update release'), w.indexOf('- name: Announce on Discord'));
+  const want = [/REBUILD: \$\{\{ github\.event_name == 'workflow_dispatch' && !inputs\.announce \}\}/, /if \[ "\$REBUILD" = "true" \]; then\s+gh release upload "\$TAG" dist\/\* --clobber/];
+  if (!want.every((re) => re.test(step)) || step.split('--clobber').length !== 2) throw new Error('only Run workflow may build a published version again');
+});
+
 console.log('\n' + passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
